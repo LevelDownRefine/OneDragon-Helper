@@ -589,6 +589,7 @@ class SingleScriptConfigDialog(FormDialogBase):
 
     _TIMEOUT_INPUT_STYLE = small_line_edit_qss(text_align="right")
     downloadRequested = Signal()
+    entryRequested = Signal(str)
     saveRequested = Signal(object)
 
     def __init__(
@@ -630,6 +631,29 @@ class SingleScriptConfigDialog(FormDialogBase):
         self.load_data()
 
     _dialog_background = BG_CARD
+
+    def choose_entry_source(self):
+        box = styled_msg_box(
+            self, QMessageBox.Question, "识别脚本入口", "从哪里查找启动文件？"
+        )
+        shortcuts = box.addButton("桌面和开始菜单", QMessageBox.ActionRole)
+        folder = box.addButton("选择安装目录", QMessageBox.ActionRole)
+        box.addButton("取消", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() == shortcuts:
+            self.entryRequested.emit("")
+        elif box.clickedButton() == folder:
+            directory = QFileDialog.getExistingDirectory(self, "选择脚本安装或解压目录")
+            if directory:
+                self.entryRequested.emit(directory)
+
+    def find_local_entry(self, directory):
+        try:
+            path = self._app_service.find_script_entry(self.script_name, directory)
+        except InvalidScript as exc:
+            show_warning(self, str(exc))
+        else:
+            self.path_input.setText(path)
 
     def open_download(self, target):
         if target["kind"] == "unavailable":
@@ -884,6 +908,7 @@ class SingleScriptConfigDialog(FormDialogBase):
             else self._app_service.script_download_available(self.script_name)
         )
         if available and self._edit_view is None:
+            self.entryRequested.connect(self.find_local_entry)
             self.downloadRequested.connect(
                 lambda: self.open_download(
                     self._app_service.resolve_script_target(
@@ -894,7 +919,10 @@ class SingleScriptConfigDialog(FormDialogBase):
         footer = self._make_footer(
             "保存",
             self.save_data,
-            secondary_actions=(("下载脚本", self.downloadRequested.emit),)
+            secondary_actions=(
+                ("识别入口", self.choose_entry_source),
+                ("下载脚本", self.downloadRequested.emit),
+            )
             if available
             else (),
         )

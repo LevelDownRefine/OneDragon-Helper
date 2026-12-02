@@ -23,6 +23,7 @@ class CliSession(QObject):
         "app.snapshot",
         "script.view",
         "script.target",
+        "script.find_entry",
         "script.icon_path",
         "script.launch_target",
         "script.edit_view",

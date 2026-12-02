@@ -1,4 +1,4 @@
-use crate::dialogs::file_picker::FilePicker;
+use crate::dialogs::file_picker::{FileKind, FilePicker};
 use crate::theme;
 use eframe::egui;
 use onedragon_rust_gui::{backend::Request, model::Script};
@@ -253,6 +253,7 @@ fn no_log_input(
 
 pub enum EditAction {
     Download(String),
+    FindEntry { name: String, directory: String },
     Save(Request),
     Cancel,
     Reload,
@@ -293,6 +294,11 @@ impl ScriptEditor {
     pub fn matches_saved(&self, script: &Script) -> bool {
         script.display_name == self.data.script.display_name.trim()
             && script.script_path == self.data.script.script_path.trim()
+    }
+
+    pub fn set_entry(&mut self, path: String) {
+        self.data.script.script_path = path;
+        self.error = None;
     }
 
     fn request(&self) -> Result<Request, String> {
@@ -374,10 +380,20 @@ impl ScriptEditor {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, blocked: bool) -> Option<EditAction> {
-        if let Some(result) = self.picker.as_ref().and_then(FilePicker::poll) {
+        if let Some((kind, result)) = self
+            .picker
+            .as_ref()
+            .and_then(|picker| picker.poll().map(|result| (picker.kind, result)))
+        {
             self.picker = None;
             match result {
-                Ok(Some(path)) => self.data.script.script_path = path,
+                Ok(Some(directory)) if matches!(kind, FileKind::Directory) => {
+                    return Some(EditAction::FindEntry {
+                        name: self.data.script_name.clone(),
+                        directory,
+                    });
+                }
+                Ok(Some(path)) => self.set_entry(path),
                 Ok(None) => {}
                 Err(error) => self.error = Some(error),
             }
@@ -431,6 +447,27 @@ impl ScriptEditor {
                         .clicked()
                 {
                     action = Some(EditAction::Download(self.data.script_name.clone()));
+                }
+                if self.data.download_available {
+                    ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
+                        egui::containers::menu::MenuButton::from_button(
+                            crate::dialogs::common::secondary_button("识别入口"),
+                        )
+                        .ui(ui, |ui| {
+                            if ui.button("桌面和开始菜单").clicked() {
+                                action = Some(EditAction::FindEntry {
+                                    name: self.data.script_name.clone(),
+                                    directory: String::new(),
+                                });
+                                ui.close();
+                            }
+                            if ui.button("选择安装目录").clicked() {
+                                self.picker =
+                                    Some(FilePicker::start(ui.ctx().clone(), FileKind::Directory));
+                                ui.close();
+                            }
+                        });
+                    });
                 }
                 if blocked {
                     ui.spinner();

@@ -30,6 +30,16 @@ fn download_button_requests_the_selected_script() {
 }
 
 #[test]
+fn detected_entry_is_applied_to_the_save_request() {
+    let mut editor = editor();
+    let before = editor.request().unwrap().params;
+    editor.set_entry("D:/解压目录/demo.exe".into());
+    let mut expected = before;
+    expected["config_patch"]["script_path"] = json!("D:/解压目录/demo.exe");
+    assert_eq!(editor.request().unwrap().params, expected);
+}
+
+#[test]
 fn no_log_settings_preserve_defaults_saved_values_and_zero() {
     let mut editor = editor();
     let defaults = editor.request().unwrap();

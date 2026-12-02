@@ -227,6 +227,15 @@ class AppService:
         resource = get_script_resources(script_name)
         return bool(resource and "download" in resource)
 
+    def find_script_entry(self, script_name: str, directory: str = "") -> str:
+        from src.service.script_entry import find_entry
+
+        script = self.get_script(script_name)
+        if script is None or not self.script_download_available(script_name):
+            raise InvalidScript("该脚本不支持入口识别")
+        assert "script_path" in script
+        return find_entry(script["script_path"], directory)
+
     def script_edit_view(self, script_name: str) -> dict:
         """读取脚本配置表单；不提交编辑或强制初始化。"""
         script = self.get_script(script_name)

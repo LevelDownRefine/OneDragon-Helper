@@ -409,6 +409,12 @@ impl App {
                         self.request("app.snapshot", json!({}));
                     }
                 }
+                EditAction::FindEntry { name, directory } => {
+                    self.request(
+                        "script.find_entry",
+                        json!({"script_name": name, "directory": directory}),
+                    );
+                }
                 EditAction::Download(name) => {
                     self.request(
                         "script.target",

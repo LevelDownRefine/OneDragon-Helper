@@ -200,6 +200,7 @@ impl App {
                     | "wallpaper.current"
                     | "wallpaper.view"
                     | "script.edit_view"
+                    | "script.find_entry"
                     | "script.launch_target"
                     | "run.view"
                     | "settings.view"
@@ -364,7 +365,7 @@ impl App {
                 }
                 if matches!(
                     reply.method.as_str(),
-                    "script.edit_view" | "script.edit_save"
+                    "script.edit_view" | "script.edit_save" | "script.find_entry"
                 ) {
                     let needs_reload =
                         failure.refresh_required || failure.code == "transport_failed";
@@ -471,6 +472,16 @@ impl App {
             "run.view" | "script.launch_target" | "run.prepare" | "run.saved"
         ) {
             self.receive_launch(&reply.method, result);
+        } else if reply.method == "script.find_entry" {
+            match result.as_str().filter(|path| !path.is_empty()) {
+                Some(path) => {
+                    if let Some(editor) = self.editor.as_mut() {
+                        editor.set_entry(path.to_owned());
+                    }
+                    self.status = "已识别入口，保存后生效".into();
+                }
+                None => self.fail(Failure::transport("脚本入口响应无效")),
+            }
         } else if reply.method == "script.target" {
             match serde_json::from_value::<Target>(result) {
                 Ok(Target::Unavailable { reason }) => {

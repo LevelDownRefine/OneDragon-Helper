@@ -277,6 +277,28 @@ class ControllerTests(TestCase):
         )
         return dialog, button
 
+    def test_found_entry_only_prefills_current_form(self):
+        dialog, _ = self.open_download_editor()
+        for changed in (False, True):
+            with self.subTest(changed=changed):
+                dialog.entryRequested.emit("D:/解压目录")
+                self.assertEqual(
+                    self.transport.requests[-1],
+                    (
+                        "script.find_entry",
+                        {"script_name": "A", "directory": "D:/解压目录"},
+                    ),
+                )
+                request_id = len(self.transport.requests)
+                if changed:
+                    dialog.path_input.setText("D:/manual.exe")
+                self.transport.succeeded.emit(request_id, "D:/解压目录/A.exe")
+                self.assertEqual(
+                    dialog.path_input.text(),
+                    "D:/manual.exe" if changed else "D:/解压目录/A.exe",
+                )
+                self.assertEqual(len(self.transport.requests), request_id)
+
     def test_download_allows_one_pending_request_and_retries_after_each_reply(self):
         _, button = self.open_download_editor()
         target = {"kind": "url", "value": "https://example.com/A"}

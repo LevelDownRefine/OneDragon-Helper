@@ -260,6 +260,40 @@ class CliGameListController(GameListController):
                     )
 
                 dialog.downloadRequested.connect(download)
+                search_generation = 0
+
+                def find_entry(directory):
+                    nonlocal search_generation
+                    search_generation += 1
+                    generation = search_generation
+                    original = dialog.path_input.text()
+
+                    def current_search():
+                        return (
+                            dialog.isVisible()
+                            and is_current()
+                            and generation == search_generation
+                            and dialog.path_input.text() == original
+                        )
+
+                    def found(path):
+                        if current_search():
+                            if not isinstance(path, str) or not path:
+                                raise ValueError("脚本入口响应无效")
+                            dialog.path_input.setText(path)
+
+                    def search_failed(failure):
+                        if current_search():
+                            show_warning(dialog, failure.message)
+
+                    self._session.call(
+                        "script.find_entry",
+                        {"script_name": name, "directory": directory},
+                        found,
+                        search_failed,
+                    )
+
+                dialog.entryRequested.connect(find_entry)
             dialog.saveRequested.connect(save)
             dialog.exec()
 
