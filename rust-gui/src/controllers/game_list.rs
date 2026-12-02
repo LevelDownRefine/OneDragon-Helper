@@ -415,6 +415,12 @@ impl App {
                         json!({"script_name": name, "target": "download"}),
                     );
                 }
+                EditAction::OpenReleasePage(value) => {
+                    let ctx = self.ctx.clone();
+                    self.open_job = Some(OpenJob::start(Target::Url { value }, move || {
+                        ctx.request_repaint()
+                    }));
+                }
                 EditAction::Reload => {
                     self.open_editor_after_snapshot = true;
                     if self.backend.is_some() {

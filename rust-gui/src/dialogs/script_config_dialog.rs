@@ -252,6 +252,7 @@ fn no_log_input(
 }
 
 pub enum EditAction {
+    OpenReleasePage(String),
     Download(String),
     Save(Request),
     Cancel,
@@ -407,8 +408,12 @@ impl ScriptEditor {
                 self.needs_reload
                     .then_some("配置可能已部分保存，请刷新后核对；不会自动重试保存。"),
             );
-            if let Some(url) = &self.release_page {
-                ui.hyperlink_to("打开官方发布页", url);
+            if let Some(url) = &self.release_page
+                && ui
+                    .add_enabled(!blocked, egui::Link::new("打开官方发布页"))
+                    .clicked()
+            {
+                action = Some(EditAction::OpenReleasePage(url.clone()));
             }
             crate::dialogs::common::dialog_footer(ui, |ui| {
                 if ui
