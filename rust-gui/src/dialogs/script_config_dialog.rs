@@ -264,6 +264,7 @@ pub struct ScriptEditor {
     error: Option<String>,
     pub needs_reload: bool,
     picker: Option<FilePicker>,
+    release_page: Option<String>,
     original_options: serde_json::Map<String, Value>,
 }
 
@@ -281,6 +282,7 @@ impl ScriptEditor {
             error: None,
             needs_reload: false,
             picker: None,
+            release_page: None,
             original_options,
         }
     }
@@ -288,6 +290,11 @@ impl ScriptEditor {
     pub fn failure(&mut self, message: String, needs_reload: bool) {
         self.error = Some(message);
         self.needs_reload = needs_reload;
+    }
+
+    pub fn offer_release_page(&mut self, reason: String, url: String) {
+        self.error = Some(reason);
+        self.release_page = Some(url);
     }
 
     pub fn matches_saved(&self, script: &Script) -> bool {
@@ -400,6 +407,9 @@ impl ScriptEditor {
                 self.needs_reload
                     .then_some("配置可能已部分保存，请刷新后核对；不会自动重试保存。"),
             );
+            if let Some(url) = &self.release_page {
+                ui.hyperlink_to("打开官方发布页", url);
+            }
             crate::dialogs::common::dialog_footer(ui, |ui| {
                 if ui
                     .add_enabled(
@@ -430,6 +440,8 @@ impl ScriptEditor {
                         )
                         .clicked()
                 {
+                    self.release_page = None;
+                    self.error = None;
                     action = Some(EditAction::Download(self.data.script_name.clone()));
                 }
                 if blocked {

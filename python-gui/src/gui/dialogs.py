@@ -632,7 +632,19 @@ class SingleScriptConfigDialog(FormDialogBase):
     _dialog_background = BG_CARD
 
     def open_download(self, target):
-        if target["kind"] == "unavailable":
+        if target["kind"] == "release_page":
+            box = styled_msg_box(
+                self, QMessageBox.Warning, "脚本下载", target["reason"]
+            )
+            open_page = box.addButton("打开官方发布页", QMessageBox.ActionRole)
+            cancel = box.addButton("取消", QMessageBox.RejectRole)
+            box.setDefaultButton(cancel)
+            box.exec()
+            if box.clickedButton() == open_page and not webbrowser.open(
+                target["value"]
+            ):
+                show_warning(self, "无法打开官方发布页")
+        elif target["kind"] == "unavailable":
             show_warning(self, target["reason"])
         elif target["kind"] != "url" or not webbrowser.open(target["value"]):
             show_warning(self, "无法在浏览器中下载脚本")

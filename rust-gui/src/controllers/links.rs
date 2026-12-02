@@ -9,6 +9,7 @@ pub enum Target {
     Url { value: String },
     Path { value: String },
     Unavailable { reason: String },
+    ReleasePage { reason: String, value: String },
 }
 
 impl Target {
@@ -20,7 +21,9 @@ impl Target {
                 value
             }
             Self::Path { value } if std::path::Path::new(value).is_absolute() => value,
-            Self::Unavailable { reason } => return Err(reason.clone()),
+            Self::Unavailable { reason } | Self::ReleasePage { reason, .. } => {
+                return Err(reason.clone());
+            }
             _ => return Err("资源目标无效".into()),
         };
         if value.contains('\0') {

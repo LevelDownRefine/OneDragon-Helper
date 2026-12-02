@@ -473,6 +473,11 @@ impl App {
             self.receive_launch(&reply.method, result);
         } else if reply.method == "script.target" {
             match serde_json::from_value::<Target>(result) {
+                Ok(Target::ReleasePage { reason, value }) => {
+                    if let Some(editor) = self.editor.as_mut() {
+                        editor.offer_release_page(reason, value);
+                    }
+                }
                 Ok(Target::Unavailable { reason }) => {
                     self.ui.toast(reason);
                     self.status = "资源不可用".into();
