@@ -358,6 +358,10 @@ class MaaLogParser(BaseLogParser):
         return errors[-limit:]
 
 
+class OkApLogParser(BaseLogParser):
+    script_name = "ok-ap"
+
+
 class OkWwLogParser(BaseLogParser):
     script_name = "ok-ww"
 
@@ -465,6 +469,7 @@ class BGILogParser(BaseLogParser):
 
 _PARSERS = [
     MaaLogParser,
+    OkApLogParser,
     OkWwLogParser,
     OkNteLogParser,
     OkEfLogParser,

@@ -13,6 +13,7 @@ from src.log import (
     BGILogParser,
     M7ALogParser,
     MaaLogParser,
+    OkApLogParser,
     OkEfLogParser,
     OkNteLogParser,
     OkWwLogParser,
@@ -44,6 +45,48 @@ def _parse_content(parser, content: str) -> dict:
             mock.patch.object(type(parser), "_read_file", return_value=content),
         ):
             return parser.parse()
+
+
+class OkApLogTests(unittest.TestCase):
+    def test_daily_completed_and_recoverable_startup_error(self):
+        content = (
+            "2026-12-02 12:37:12 ERROR start_controller:Game window is not connected\n"
+            "2026-12-02 12:38:43 INFO TaskExecutor DailyTask:日常完成!\n"
+        )
+        result = _parse_content(OkApLogParser(), content)
+        self.assertTrue(result["daily_done"])
+        self.assertEqual(result["status"], ScriptLogStatus.SUCCESS)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(
+            collect_log._prepare_action_lists(
+                [{"script_name": "ok-ap", "result": result}]
+            ),
+            ([], []),
+        )
+
+    def test_failure_without_completion_and_error_is_reported(self):
+        content = (
+            "2026-12-02 12:31:09 INFO TaskExecutor DailyTask:开始执行日常任务...\n"
+            "2026-12-02 12:31:39 ERROR TaskExecutor TaskExecutor:一键日常 exception stopped\n"
+        )
+        result = _parse_content(OkApLogParser(), content)
+        self.assertFalse(result["daily_done"])
+        self.assertEqual(result["status"], ScriptLogStatus.FAILED)
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("exception stopped", result["errors"][0])
+        self.assertEqual(
+            collect_log._prepare_action_lists(
+                [{"script_name": "ok-ap", "result": result}]
+            ),
+            (["ok-ap"], ["ok-ap"]),
+        )
+
+    def test_supported_and_no_log(self):
+        self.assertIn("ok-ap", {parser.script_name for parser in collect_log._PARSERS})
+        with tempfile.TemporaryDirectory() as directory:
+            result = parse_log("ok-ap", str(Path(directory) / "missing.exe"))
+        self.assertEqual(result["status"], ScriptLogStatus.NO_LOG)
+        self.assertFalse(result["daily_done"])
 
 
 class TestLogParser(unittest.TestCase):

@@ -22,6 +22,14 @@ parsers:
   ok-ap:
     log_path: 'data/apps/ok-ap/working/logs/ok-script.log'
     failure_image_path: 'data/apps/ok-ap/working/screenshots/*.png'
+    error_markers:
+      - 'ERROR'
+    error_noise:
+      - 'Failed to terminate process'
+      - 'Game window is not connected'
+      - 'waiting for game to start error'
+    daily_success_marker:
+      - '日常完成!'
   ok-ww:
     log_path: 'data/apps/ok-ww/working/logs/ok-script.log'
     failure_image_path: 'data/apps/ok-ww/working/screenshots/*.png'
