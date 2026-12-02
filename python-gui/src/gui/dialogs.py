@@ -13,6 +13,7 @@
 """
 
 import os
+import webbrowser
 from copy import deepcopy
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
@@ -585,6 +586,7 @@ class SingleScriptConfigDialog(FormDialogBase):
     """单个脚本的配置弹窗（路径选择 + 每周超时时间，删除改由左侧列表交互完成）。"""
 
     _TIMEOUT_INPUT_STYLE = small_line_edit_qss(text_align="right")
+    downloadRequested = Signal()
     saveRequested = Signal(object)
 
     def __init__(
@@ -627,6 +629,12 @@ class SingleScriptConfigDialog(FormDialogBase):
 
     _dialog_background = BG_CARD
 
+    def open_download(self, target):
+        if target["kind"] == "unavailable":
+            show_warning(self, target["reason"])
+        elif target["kind"] != "url" or not webbrowser.open(target["value"]):
+            show_warning(self, "无法在浏览器中下载脚本")
+
     def init_ui(self):
         """用 QGridLayout：所有 label 在 col 0、input 在 col 1（固定宽），自动等宽对齐。"""
         layout = QVBoxLayout(self)
@@ -658,6 +666,23 @@ class SingleScriptConfigDialog(FormDialogBase):
         self.path_input.mousePressEvent = _path_press
         grid.addWidget(self._make_label("脚本路径:"), 1, 0)
         grid.addWidget(self.path_input, 1, 1)
+        available = (
+            self._edit_view.get("download_available", False)
+            if self._edit_view is not None
+            else self._app_service.script_download_available(self.script_name)
+        )
+        if available:
+            button = QPushButton("下载脚本")
+            button.clicked.connect(self.downloadRequested.emit)
+            grid.addWidget(button, 1, 2)
+            if self._edit_view is None:
+                self.downloadRequested.connect(
+                    lambda: self.open_download(
+                        self._app_service.resolve_script_target(
+                            self.script_name, "download"
+                        )
+                    )
+                )
 
         # 行 2：脚本类型 + type_combo
         self.type_combo = self._make_combo(SCRIPT_TYPES)

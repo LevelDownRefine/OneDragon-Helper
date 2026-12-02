@@ -221,6 +221,12 @@ class AppService:
     def run_batch(self, script_names: list[str], options: RunOptions) -> None:
         return chain_service.run_batch(script_names, options)
 
+    def script_download_available(self, script_name: str) -> bool:
+        from src.config.script_resources import get_script_resources
+
+        resource = get_script_resources(script_name)
+        return bool(resource and "download" in resource)
+
     def script_edit_view(self, script_name: str) -> dict:
         """读取脚本配置表单；不提交编辑或强制初始化。"""
         script = self.get_script(script_name)
@@ -229,6 +235,7 @@ class AppService:
         return {
             "script_name": script_name,
             "script": script,
+            "download_available": self.script_download_available(script_name),
             "weekly_timeouts": self.weekly_inputs(script_name),
             "switches": self.get_script_switches(script_name),
             "task_options": self.get_script_options(script_name),

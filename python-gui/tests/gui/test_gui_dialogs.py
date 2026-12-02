@@ -116,12 +116,13 @@ class TestSingleScriptConfigDialogLoad(unittest.TestCase):
 
 
 class TestNoLogSettings(unittest.TestCase):
-    def dialog(self, **fields):
+    def dialog(self, download_available=False, **fields):
         dialog = SingleScriptConfigDialog(
             "demo",
             "示例",
             "C:/demo.exe",
             edit_view={
+                "download_available": download_available,
                 "script": {"script_type": "external", "block": True, **fields},
                 "weekly_timeouts": [3600] * 7,
                 "switches": [],
@@ -129,6 +130,23 @@ class TestNoLogSettings(unittest.TestCase):
         )
         self.addCleanup(dialog.close)
         return dialog
+
+    def test_download_button_requests_package_only_for_supported_script(self):
+        from PySide6.QtWidgets import QPushButton
+
+        for supported in (True, False):
+            dialog = self.dialog(download_available=supported)
+            buttons = [
+                b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
+            ]
+            self.assertEqual(len(buttons), int(supported))
+            if supported:
+                requests = []
+                dialog.downloadRequested.connect(
+                    lambda requests=requests: requests.append(True)
+                )
+                buttons[0].click()
+                self.assertEqual(requests, [True])
 
     def test_load_edit_and_emit_no_log_settings(self):
         dialog = self.dialog(no_log_timeout_seconds=300, no_log_max_retries=1)

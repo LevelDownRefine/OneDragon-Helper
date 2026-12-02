@@ -228,6 +228,15 @@ class CliGameListController(GameListController):
 
                 self._session.call("script.edit_save", asdict(edit), saved, rejected)
 
+            if view.get("download_available", False):
+                dialog.downloadRequested.connect(
+                    lambda: self._session.call(
+                        "script.target",
+                        {"script_name": name, "target": "download"},
+                        dialog.open_download,
+                        lambda failure: self._toast(failure.message),
+                    )
+                )
             dialog.saveRequested.connect(save)
             dialog.exec()
 
