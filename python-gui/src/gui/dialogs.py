@@ -459,19 +459,23 @@ class FormDialogBase(FramelessWindowMixin, QDialog):
         primary_slot,
         *,
         left_widgets: tuple = (),
+        secondary_actions: tuple = (),
     ) -> QHBoxLayout:
-        """构造底部按钮行：``[left_widgets...] -- stretch -- [取消] [primary]``。"""
+        """附加次要操作紧挨取消按钮，主操作位于最右侧。"""
         footer = QHBoxLayout()
         footer.setSpacing(8)
         for w in left_widgets:
             footer.addWidget(w)
 
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setFixedHeight(28)
-        cancel_btn.setMinimumWidth(80)
-        cancel_btn.setFont(make_font(size=FONT_SIZE_BODY))
-        cancel_btn.setStyleSheet(self._SECONDARY_BTN_STYLE)
-        cancel_btn.clicked.connect(self.reject)
+        footer.addStretch()
+        for text, slot in (*secondary_actions, ("取消", self.reject)):
+            button = QPushButton(text)
+            button.setFixedHeight(28)
+            button.setMinimumWidth(80)
+            button.setFont(make_font(size=FONT_SIZE_BODY))
+            button.setStyleSheet(self._SECONDARY_BTN_STYLE)
+            button.clicked.connect(slot)
+            footer.addWidget(button)
 
         primary_btn = QPushButton(primary_text)
         primary_btn.setFixedHeight(28)
@@ -480,8 +484,6 @@ class FormDialogBase(FramelessWindowMixin, QDialog):
         primary_btn.setStyleSheet(self._PRIMARY_BTN_STYLE)
         primary_btn.clicked.connect(primary_slot)
 
-        footer.addStretch()
-        footer.addWidget(cancel_btn)
         footer.addWidget(primary_btn)
         return footer
 
@@ -666,23 +668,6 @@ class SingleScriptConfigDialog(FormDialogBase):
         self.path_input.mousePressEvent = _path_press
         grid.addWidget(self._make_label("脚本路径:"), 1, 0)
         grid.addWidget(self.path_input, 1, 1)
-        available = (
-            self._edit_view.get("download_available", False)
-            if self._edit_view is not None
-            else self._app_service.script_download_available(self.script_name)
-        )
-        if available:
-            button = QPushButton("下载脚本")
-            button.clicked.connect(self.downloadRequested.emit)
-            grid.addWidget(button, 1, 2)
-            if self._edit_view is None:
-                self.downloadRequested.connect(
-                    lambda: self.open_download(
-                        self._app_service.resolve_script_target(
-                            self.script_name, "download"
-                        )
-                    )
-                )
 
         # 行 2：脚本类型 + type_combo
         self.type_combo = self._make_combo(SCRIPT_TYPES)
@@ -893,7 +878,26 @@ class SingleScriptConfigDialog(FormDialogBase):
                 tasks.addLayout(section)
             grid.addWidget(self._make_label("任务:"), timeout_row + 2, 0, Qt.AlignTop)
             grid.addLayout(tasks, timeout_row + 2, 1, 1, 2)
-        footer = self._make_footer("保存", self.save_data)
+        available = (
+            self._edit_view.get("download_available", False)
+            if self._edit_view is not None
+            else self._app_service.script_download_available(self.script_name)
+        )
+        if available and self._edit_view is None:
+            self.downloadRequested.connect(
+                lambda: self.open_download(
+                    self._app_service.resolve_script_target(
+                        self.script_name, "download"
+                    )
+                )
+            )
+        footer = self._make_footer(
+            "保存",
+            self.save_data,
+            secondary_actions=(("下载脚本", self.downloadRequested.emit),)
+            if available
+            else (),
+        )
 
         if groups:
             grid.setContentsMargins(0, 0, 0, 0)

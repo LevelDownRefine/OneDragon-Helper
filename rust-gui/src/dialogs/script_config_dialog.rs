@@ -392,9 +392,7 @@ impl ScriptEditor {
         .description("设置脚本入口、运行行为与任务开关")
         .show(ctx, !blocked, |ui| {
             crate::dialogs::common::dialog_body(ui, |ui| {
-                ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
-                    action = self.fields_ui(ui);
-                });
+                ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| self.fields_ui(ui));
             });
             crate::dialogs::common::dialog_status(
                 ui,
@@ -424,6 +422,16 @@ impl ScriptEditor {
                 {
                     action = Some(EditAction::Cancel);
                 }
+                if self.data.download_available
+                    && ui
+                        .add_enabled(
+                            !blocked && !self.needs_reload,
+                            crate::dialogs::common::secondary_button("下载脚本"),
+                        )
+                        .clicked()
+                {
+                    action = Some(EditAction::Download(self.data.script_name.clone()));
+                }
                 if blocked {
                     ui.spinner();
                 }
@@ -443,8 +451,7 @@ impl ScriptEditor {
         action
     }
 
-    fn fields_ui(&mut self, ui: &mut egui::Ui) -> Option<EditAction> {
-        let mut action = None;
+    fn fields_ui(&mut self, ui: &mut egui::Ui) {
         let fields = &mut self.data.script;
         crate::dialogs::common::form_section(ui, "基本信息", |ui| {
             crate::dialogs::common::form_grid(ui, "script-fields", |ui| {
@@ -452,30 +459,12 @@ impl ScriptEditor {
                 ui.add(crate::dialogs::common::text_input(&mut fields.display_name));
                 ui.end_row();
                 ui.label("脚本路径");
-                ui.horizontal(|ui| {
-                    let reserve = if self.data.download_available {
-                        80.0
-                    } else {
-                        0.0
-                    };
-                    let width = (ui.spacing().text_edit_width - reserve - 86.0).max(80.0);
-                    ui.add(
-                        crate::dialogs::common::text_input(&mut fields.script_path)
-                            .desired_width(width),
-                    );
-                    if ui
-                        .add_sized([76.0, 32.0], egui::Button::new("浏览…"))
-                        .clicked()
-                    {
-                        self.picker = Some(FilePicker::start(
-                            ui.ctx().clone(),
-                            crate::dialogs::file_picker::FileKind::Script,
-                        ));
-                    }
-                    if self.data.download_available && ui.button("下载脚本").clicked() {
-                        action = Some(EditAction::Download(self.data.script_name.clone()));
-                    }
-                });
+                if crate::dialogs::common::path_input(ui, &mut fields.script_path).1 {
+                    self.picker = Some(FilePicker::start(
+                        ui.ctx().clone(),
+                        crate::dialogs::file_picker::FileKind::Script,
+                    ));
+                }
                 ui.end_row();
                 ui.label("脚本类型");
                 let label = match fields.script_type.as_str() {
@@ -621,7 +610,6 @@ impl ScriptEditor {
                 }
             });
         }
-        action
     }
 }
 

@@ -141,6 +141,16 @@ class TestNoLogSettings(unittest.TestCase):
             ]
             self.assertEqual(len(buttons), int(supported))
             if supported:
+                dialog.show()
+                cancel = next(
+                    b for b in dialog.findChildren(QPushButton) if b.text() == "取消"
+                )
+                download = buttons[0]
+                self.assertEqual(download.y(), cancel.y())
+                self.assertEqual(download.x() + download.width() + 8, cancel.x())
+                self.assertEqual(download.size(), cancel.size())
+                self.assertEqual(download.font(), cancel.font())
+                self.assertEqual(download.styleSheet(), cancel.styleSheet())
                 requests = []
                 dialog.downloadRequested.connect(
                     lambda requests=requests: requests.append(True)
