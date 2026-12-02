@@ -68,6 +68,11 @@ scripts:
       bilibili: https://space.bilibili.com/1265652806
       github: https://github.com/AliceJump/ok-end-field
   OneDragon-Launcher:
+    download:
+      repo: OneDragon-Anything/ZenlessZoneZero-OneDragon
+      assets:
+      - 'ZenlessZoneZero-OneDragon-v*-Full-Environment.zip'
+      - 'ZenlessZoneZero-OneDragon-v*-Installer.exe'
     backup_paths:
     - config
     game:
