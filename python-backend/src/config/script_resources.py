@@ -1,5 +1,6 @@
 """内置资源声明：只描述位置，路径解析与脚本机制仍由 Python 实现。"""
 
+import re
 from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from typing import NotRequired, TypedDict, cast
@@ -14,11 +15,17 @@ class GamePath(TypedDict):
     keys: list[str]
 
 
+class DownloadSource(TypedDict):
+    repo: str
+    assets: list[str]
+
+
 class ScriptResources(TypedDict):
     backup_paths: list[str]
     links: dict[str, str]
     game: NotRequired[GamePath]
     background: NotRequired[str]
+    download: NotRequired[DownloadSource]
 
 
 def _fields(value, required: set[str], optional: set[str], context: str) -> None:
@@ -60,7 +67,7 @@ def _validate_script(value: dict, name: str) -> None:
     _fields(
         value,
         {"backup_paths", "links"},
-        {"game", "background"},
+        {"game", "background", "download"},
         name,
     )
     assert "backup_paths" in value and "links" in value
@@ -80,6 +87,19 @@ def _validate_script(value: dict, name: str) -> None:
         _relative_path(node["config"], f"{name}/game/config")
         for key in keys:
             _text(key, f"{name}/game/keys")
+
+    if "download" in value:
+        source = value["download"]
+        _fields(source, {"repo", "assets"}, set(), f"{name}/download")
+        assert "repo" in source and "assets" in source
+        assert isinstance(source["repo"], str) and re.fullmatch(
+            r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", source["repo"]
+        ), f"{name}/download/repo 必须为 GitHub owner/repo"
+        patterns = source["assets"]
+        assert isinstance(patterns, list) and patterns
+        for pattern in patterns:
+            _text(pattern, f"{name}/download/assets")
+            assert "/" not in pattern and chr(92) not in pattern
 
     if "background" in value:
         _relative_path(value["background"], f"{name}/background")

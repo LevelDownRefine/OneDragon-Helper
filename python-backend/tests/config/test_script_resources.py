@@ -50,6 +50,20 @@ class TestScriptResources(unittest.TestCase):
         )
         return resources.load_resource_manifest(str(self.path))
 
+    def test_download_requires_repository_and_filename_patterns(self):
+        for repo, assets in (
+            ("https://example.org/x", ["app.zip"]),
+            ("a/b", []),
+            ("a/b", ["dir/*.exe"]),
+        ):
+            with self.subTest(repo=repo, assets=assets):
+                self.data["scripts"]["demo"]["download"] = {
+                    "repo": repo,
+                    "assets": assets,
+                }
+                with self.assertRaises(AssertionError):
+                    self.load()
+
     def test_yaml_changes_reach_existing_consumers(self):
         """自定义声明经真实注册入口改变路径、字段和链接，无需新增硬编码。"""
         self.load()
