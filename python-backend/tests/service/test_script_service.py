@@ -90,6 +90,40 @@ class ScriptServiceTestBase(unittest.TestCase):
 
 
 class TestScriptEdit(ScriptServiceTestBase):
+    def test_discovered_cmd_keeps_weekly_settings_and_native_config(self):
+        edit = replace(
+            self.edit(script_path="D:/old/ok-ww.exe"),
+            script_name="ok-ww",
+            display_name="鸣潮",
+        )
+        self._seed(edit)
+        directory = self.config.parent
+        entry = directory / "ok-ww.cmd"
+        entry.touch()
+        self.assertEqual(
+            self.service.find_script_entry("ok-ww", str(directory)), str(entry)
+        )
+        self.assertEqual(
+            self.service.get_script("ok-ww")["script_path"], "D:/old/ok-ww.exe"
+        )
+        self.service.update_script(
+            replace(edit, config_patch={**edit.config_patch, "script_path": str(entry)})
+        )
+        saved = self.service.get_script("ok-ww")
+        self.assertEqual(saved["script_path"], str(entry))
+        self.assertEqual(saved["script_id"], "ok-ww")
+        self.assertEqual(
+            load_data(str(self.weekly), file_format="yaml")["weekly_start"],
+            {"ok-ww": {"周常": 3}},
+        )
+        with patch.object(
+            utils_config, "get_config_path", return_value=str(self.config)
+        ) as native_path:
+            self.assertEqual(
+                self.service.config_file_path("ok-ww"), (str(self.config), None)
+            )
+            native_path.assert_called_once_with("ok-ww")
+
     def test_no_log_settings_round_trip(self):
         for seconds, retries in ((300, 1), (0, 0)):
             with self.subTest(seconds=seconds, retries=retries):

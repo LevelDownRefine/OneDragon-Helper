@@ -27,6 +27,7 @@ scripts:
 | `backup_paths` | 必填、非空、不重复的相对文件或目录列表 |
 | `game.config/keys` | 可省略整个 game；声明时须同时提供配置文件与键路径 |
 | `background` | 可选默认背景相对路径 |
+| `cmd_launcher` | 可选的 Windows CMD 入口文件名。识别安装目录时兼容同名 EXE，保存 CMD 路径后仍使用本条目的脚本标识。 |
 | `links` | 必含 homepage、bilibili、github 三个 HTTP(S) URL，不含凭据 |
 
 路径相对脚本根目录，以 `/` 分隔，禁止绝对路径、盘符、`..`、空段和变量插值。校验格式，不检查目标是否安装；未知字段、重复 YAML 键、缺少必填项或不支持的版本直接报错。

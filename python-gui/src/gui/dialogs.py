@@ -366,7 +366,9 @@ def pick_file(parent, title: str, file_filter: str) -> str:
 
 def _browse_script_file(parent, target_edit):
     """弹出文件选择对话框，选中后规范化为系统路径写入 target_edit"""
-    file_path = pick_file(parent, "选择脚本文件", SCRIPT_FILE_FILTER)
+    file_path = pick_file(
+        parent, "选择脚本文件", "脚本文件 (*.exe *.cmd *.bat *.py);;所有文件 (*.*)"
+    )
     if file_path:
         target_edit.setText(os.path.normpath(file_path))
 

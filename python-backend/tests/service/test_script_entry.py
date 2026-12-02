@@ -34,6 +34,25 @@ class ScriptEntryTests(unittest.TestCase):
         with self.assertRaisesRegex(InvalidScript, "有效的安装目录"):
             find_entry(self.configured, str(self.root / "missing"))
 
+    def test_declared_cmd_launcher_and_shell_shortcut(self):
+        entry = self.root / "ok-ww.cmd"
+        entry.touch()
+        self.assertEqual(
+            find_entry("old/ok-ww.exe", str(self.root), entry.name), str(entry)
+        )
+        (self.root / "鸣潮.lnk").touch()
+        with (
+            patch(
+                "src.service.script_entry._shortcut_roots",
+                return_value=[(self.root, False)],
+            ),
+            patch(
+                "src.service.script_entry.read_shortcut",
+                return_value=("cmd.exe", '/c "ok-ww.cmd"', str(self.root)),
+            ),
+        ):
+            self.assertEqual(find_entry("old/ok-ww.exe", "", entry.name), str(entry))
+
     def test_shortcuts_deduplicated_and_broken_links_skipped(self):
         entry = self.root / "March7th Launcher.exe"
         entry.touch()

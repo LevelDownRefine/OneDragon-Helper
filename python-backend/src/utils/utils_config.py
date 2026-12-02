@@ -7,6 +7,7 @@
 import logging
 import os
 
+from src.config.script_resources import is_cmd_launcher
 from src.config.set_config import get_config_path
 from src.utils import (
     get_config_yml_path_under_root,
@@ -106,7 +107,7 @@ def config_file_path(script_name: str) -> tuple[str | None, str | None]:
                 f"找不到脚本文件：{script_path or '(未设置路径)'}",
             )
         return resolved, None
-    if is_exe_script(script_path):
+    if is_exe_script(script_path) or is_cmd_launcher(script_name, script_path):
         try:
             config_path = get_config_path(get_script_name(script))
         except AssertionError as e:

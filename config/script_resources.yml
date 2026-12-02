@@ -19,6 +19,7 @@ scripts:
       bilibili: https://space.bilibili.com/3546569016085336
       github: https://github.com/longer-sausage/OK-AzurPromilia
   ok-ww:
+    cmd_launcher: ok-ww.cmd
     download:
       repo: ok-oldking/ok-wuthering-waves
       assets:
