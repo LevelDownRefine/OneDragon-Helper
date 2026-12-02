@@ -393,7 +393,7 @@ impl ScriptEditor {
         .show(ctx, !blocked, |ui| {
             crate::dialogs::common::dialog_body(ui, |ui| {
                 ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
-                    self.fields_ui(ui, &mut action)
+                    action = self.fields_ui(ui);
                 });
             });
             crate::dialogs::common::dialog_status(
@@ -443,7 +443,8 @@ impl ScriptEditor {
         action
     }
 
-    fn fields_ui(&mut self, ui: &mut egui::Ui, action: &mut Option<EditAction>) {
+    fn fields_ui(&mut self, ui: &mut egui::Ui) -> Option<EditAction> {
+        let mut action = None;
         let fields = &mut self.data.script;
         crate::dialogs::common::form_section(ui, "基本信息", |ui| {
             crate::dialogs::common::form_grid(ui, "script-fields", |ui| {
@@ -472,7 +473,7 @@ impl ScriptEditor {
                         ));
                     }
                     if self.data.download_available && ui.button("下载脚本").clicked() {
-                        *action = Some(EditAction::Download(self.data.script_name.clone()));
+                        action = Some(EditAction::Download(self.data.script_name.clone()));
                     }
                 });
                 ui.end_row();
@@ -620,6 +621,7 @@ impl ScriptEditor {
                 }
             });
         }
+        action
     }
 }
 
