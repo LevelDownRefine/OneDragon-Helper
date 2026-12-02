@@ -46,6 +46,42 @@ def _parse_content(parser, content: str) -> dict:
             return parser.parse()
 
 
+class OkApLogTests(unittest.TestCase):
+    def test_completion_and_failure_drive_rerun_and_notification(self):
+        cases = (
+            (
+                "2026-12-02 12:37:12 ERROR start_controller:Game window is not connected\n"
+                "2026-12-02 12:38:43 INFO TaskExecutor DailyTask:日常完成!\n",
+                ScriptLogStatus.SUCCESS,
+                [],
+                ([], []),
+            ),
+            (
+                "2026-12-02 12:31:09 INFO TaskExecutor DailyTask:开始执行日常任务...\n"
+                "2026-12-02 12:31:39 ERROR TaskExecutor TaskExecutor:一键日常 exception stopped\n",
+                ScriptLogStatus.FAILED,
+                [
+                    "2026-12-02 12:31:39 ERROR TaskExecutor TaskExecutor:一键日常 exception stopped"
+                ],
+                (["ok-ap"], ["ok-ap"]),
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ok-script.log"
+            for content, status, errors, actions in cases:
+                with self.subTest(status=status):
+                    path.write_text(content, encoding="utf-8")
+                    result = parse_log("ok-ap", str(path))
+                    self.assertEqual(result["status"], status)
+                    self.assertEqual(result["errors"], errors)
+                    self.assertEqual(
+                        collect_log._prepare_action_lists(
+                            [{"script_name": "ok-ap", "result": result}]
+                        ),
+                        actions,
+                    )
+
+
 class TestLogParser(unittest.TestCase):
     def test_quoted_yaml_pattern_finds_matching_log(self):
         for quote in ("'", '"'):
