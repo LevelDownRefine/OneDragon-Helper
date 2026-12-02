@@ -3,6 +3,11 @@
 version: 1
 scripts:
   ok-ap:
+    download:
+      repo: longer-sausage/ok-ap
+      assets:
+      - 'ok-ap-win32-China-setup-*.exe'
+      - 'ok-ap-win32-Global-setup-*.exe'
     backup_paths:
     - data/apps/ok-ap/working/configs
     game:
@@ -14,6 +19,10 @@ scripts:
       bilibili: https://space.bilibili.com/3546569016085336
       github: https://github.com/longer-sausage/OK-AzurPromilia
   ok-ww:
+    download:
+      repo: ok-oldking/ok-wuthering-waves
+      assets:
+      - 'ok-ww-win32-China-*.7z'
     backup_paths:
     - data/apps/ok-ww/working/configs
     game:
@@ -25,6 +34,12 @@ scripts:
       bilibili: https://space.bilibili.com/1955897084
       github: https://github.com/ok-oldking/ok-wuthering-waves
   BetterGI:
+    download:
+      repo: babalae/better-genshin-impact
+      assets:
+      - 'BetterGI_v*.7z'
+      - 'BetterGI_*.7z'
+      - 'BetterGI_*.zip'
     backup_paths:
     - User
     game:
@@ -37,6 +52,11 @@ scripts:
       bilibili: https://space.bilibili.com/401742377
       github: https://github.com/babalae/better-genshin-impact
   ok-ef:
+    download:
+      repo: AliceJump/ok-end-field
+      assets:
+      - 'ok-ef-win32-China-setup-*.exe'
+      - 'ok-ef-win32-Global-setup-*.exe'
     backup_paths:
     - data/apps/ok-ef/working/configs
     game:
@@ -48,6 +68,11 @@ scripts:
       bilibili: https://space.bilibili.com/1265652806
       github: https://github.com/AliceJump/ok-end-field
   OneDragon-Launcher:
+    download:
+      repo: OneDragon-Anything/ZenlessZoneZero-OneDragon
+      assets:
+      - 'ZenlessZoneZero-OneDragon-v*-Full-Environment.zip'
+      - 'ZenlessZoneZero-OneDragon-v*-Installer.exe'
     backup_paths:
     - config
     game:
@@ -60,6 +85,11 @@ scripts:
       bilibili: https://space.bilibili.com/1636034895
       github: https://github.com/DoctorReid/ZenlessZoneZero-OneDragon
   March7th-Launcher:
+    download:
+      repo: moesnow/March7thAssistant
+      assets:
+      - 'March7thAssistant_full.7z'
+      - 'March7thAssistant_full.zip'
     backup_paths:
     - config.yaml
     game:
@@ -72,6 +102,10 @@ scripts:
       bilibili: https://space.bilibili.com/1340190821
       github: https://github.com/moesnow/March7thAssistant
   ok-nte:
+    download:
+      repo: BnanZ0/ok-nte
+      assets:
+      - 'ok-nte-win-x86_64-*-full.zip'
     backup_paths:
     - data/apps/ok-nte/working/configs
     game:
@@ -83,6 +117,11 @@ scripts:
       bilibili: https://space.bilibili.com/3546636978489848
       github: https://github.com/BnanZ0/ok-nte
   MAA:
+    download:
+      repo: MaaAssistantArknights/MaaAssistantArknights
+      assets:
+      - 'MAA-v*-win-x64.zip'
+      - 'MAA-*-win-x64.7z'
     backup_paths:
     - config
     game:

@@ -13,6 +13,7 @@
 """
 
 import os
+import webbrowser
 from copy import deepcopy
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
@@ -458,19 +459,23 @@ class FormDialogBase(FramelessWindowMixin, QDialog):
         primary_slot,
         *,
         left_widgets: tuple = (),
+        secondary_actions: tuple = (),
     ) -> QHBoxLayout:
-        """构造底部按钮行：``[left_widgets...] -- stretch -- [取消] [primary]``。"""
+        """附加次要操作紧挨取消按钮，主操作位于最右侧。"""
         footer = QHBoxLayout()
         footer.setSpacing(8)
         for w in left_widgets:
             footer.addWidget(w)
 
-        cancel_btn = QPushButton("取消")
-        cancel_btn.setFixedHeight(28)
-        cancel_btn.setMinimumWidth(80)
-        cancel_btn.setFont(make_font(size=FONT_SIZE_BODY))
-        cancel_btn.setStyleSheet(self._SECONDARY_BTN_STYLE)
-        cancel_btn.clicked.connect(self.reject)
+        footer.addStretch()
+        for text, slot in (*secondary_actions, ("取消", self.reject)):
+            button = QPushButton(text)
+            button.setFixedHeight(28)
+            button.setMinimumWidth(80)
+            button.setFont(make_font(size=FONT_SIZE_BODY))
+            button.setStyleSheet(self._SECONDARY_BTN_STYLE)
+            button.clicked.connect(slot)
+            footer.addWidget(button)
 
         primary_btn = QPushButton(primary_text)
         primary_btn.setFixedHeight(28)
@@ -479,8 +484,6 @@ class FormDialogBase(FramelessWindowMixin, QDialog):
         primary_btn.setStyleSheet(self._PRIMARY_BTN_STYLE)
         primary_btn.clicked.connect(primary_slot)
 
-        footer.addStretch()
-        footer.addWidget(cancel_btn)
         footer.addWidget(primary_btn)
         return footer
 
@@ -585,6 +588,7 @@ class SingleScriptConfigDialog(FormDialogBase):
     """单个脚本的配置弹窗（路径选择 + 每周超时时间，删除改由左侧列表交互完成）。"""
 
     _TIMEOUT_INPUT_STYLE = small_line_edit_qss(text_align="right")
+    downloadRequested = Signal()
     saveRequested = Signal(object)
 
     def __init__(
@@ -626,6 +630,12 @@ class SingleScriptConfigDialog(FormDialogBase):
         self.load_data()
 
     _dialog_background = BG_CARD
+
+    def open_download(self, target):
+        if target["kind"] == "unavailable":
+            show_warning(self, target["reason"])
+        elif target["kind"] != "url" or not webbrowser.open(target["value"]):
+            show_warning(self, "无法在浏览器中下载脚本")
 
     def init_ui(self):
         """用 QGridLayout：所有 label 在 col 0、input 在 col 1（固定宽），自动等宽对齐。"""
@@ -868,7 +878,26 @@ class SingleScriptConfigDialog(FormDialogBase):
                 tasks.addLayout(section)
             grid.addWidget(self._make_label("任务:"), timeout_row + 2, 0, Qt.AlignTop)
             grid.addLayout(tasks, timeout_row + 2, 1, 1, 2)
-        footer = self._make_footer("保存", self.save_data)
+        available = (
+            self._edit_view.get("download_available", False)
+            if self._edit_view is not None
+            else self._app_service.script_download_available(self.script_name)
+        )
+        if available and self._edit_view is None:
+            self.downloadRequested.connect(
+                lambda: self.open_download(
+                    self._app_service.resolve_script_target(
+                        self.script_name, "download"
+                    )
+                )
+            )
+        footer = self._make_footer(
+            "保存",
+            self.save_data,
+            secondary_actions=(("下载脚本", self.downloadRequested.emit),)
+            if available
+            else (),
+        )
 
         if groups:
             grid.setContentsMargins(0, 0, 0, 0)

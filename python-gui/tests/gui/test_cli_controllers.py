@@ -248,6 +248,83 @@ class ControllerTests(TestCase):
             self.transport.succeeded.emit(2, view)
         self.reload.assert_called_once()
 
+    def open_download_editor(self):
+        from PySide6.QtWidgets import QPushButton
+
+        from gui.dialogs import SingleScriptConfigDialog
+
+        self.load("A", "B")
+        dialogs = []
+        with patch.object(
+            SingleScriptConfigDialog, "exec", lambda dlg: dialogs.append(dlg)
+        ):
+            self.games.configCurrent()
+            self.transport.succeeded.emit(
+                len(self.transport.requests),
+                {
+                    "script_name": "A",
+                    "script": {"display_name": "A", "script_path": ""},
+                    "weekly_timeouts": [3600] * 7,
+                    "switches": [],
+                    "download_available": True,
+                },
+            )
+        (dialog,) = dialogs
+        self.addCleanup(dialog.close)
+        dialog.show()
+        button = next(
+            b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
+        )
+        return dialog, button
+
+    def test_download_allows_one_pending_request_and_retries_after_each_reply(self):
+        _, button = self.open_download_editor()
+        target = {"kind": "url", "value": "https://example.com/A"}
+        with patch("gui.dialogs.webbrowser.open", return_value=True) as opened:
+            for success in (False, True, True):
+                before = len(self.transport.requests)
+                button.click()
+                button.click()
+                self.assertEqual(
+                    self.transport.requests[before:],
+                    [("script.target", {"script_name": "A", "target": "download"})],
+                )
+                if success:
+                    self.transport.succeeded.emit(before + 1, target)
+                else:
+                    self.transport.failed.emit(before + 1, CliFailure("test", "failed"))
+                    self.assertEqual(self.messages[-1], "failed")
+            self.assertEqual(opened.call_count, 2)
+            opened.assert_called_with(target["value"])
+
+    def test_closed_or_stale_editor_discards_both_download_replies(self):
+        for change in ("close", "switch_away_and_back", "reload"):
+            for success in (True, False):
+                with self.subTest(change=change, success=success):
+                    dialog, button = self.open_download_editor()
+                    button.click()
+                    request_id = len(self.transport.requests)
+                    if change == "close":
+                        dialog.reject()
+                    elif change == "switch_away_and_back":
+                        self.games.selectGame(1)
+                        self.games.selectGame(0)
+                    else:
+                        self.load("A", "B")
+                    with patch("gui.dialogs.webbrowser.open") as opened:
+                        if success:
+                            self.transport.succeeded.emit(
+                                request_id,
+                                {"kind": "url", "value": "https://example.com/A"},
+                            )
+                        else:
+                            self.transport.failed.emit(
+                                request_id, CliFailure("test", "stale")
+                            )
+                        opened.assert_not_called()
+                    self.assertNotIn("stale", self.messages)
+                    dialog.close()
+
     def test_links_query_target_and_icon_stale_switch_does_not_open(self):
         self.load("A", "B")
         links = CliLinksController(self.games, self.session, self.messages.append)

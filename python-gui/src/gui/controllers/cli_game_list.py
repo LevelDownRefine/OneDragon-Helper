@@ -178,14 +178,17 @@ class CliGameListController(GameListController):
             self._editing = False
             self._toast(failure.message)
 
+        def is_current():
+            current = self.current_game
+            return (
+                current is not None
+                and current["script_name"] == name
+                and generation == (self._selection_generation, self._generation)
+            )
+
         def loaded(view):
             self._editing = False
-            current = self.current_game
-            if (
-                current is None
-                or current["script_name"] != name
-                or generation != (self._selection_generation, self._generation)
-            ):
+            if not is_current():
                 return
             if not valid_edit_view(view, name):
                 raise ValueError("脚本编辑数据无效")
@@ -228,6 +231,35 @@ class CliGameListController(GameListController):
 
                 self._session.call("script.edit_save", asdict(edit), saved, rejected)
 
+            if view.get("download_available", False):
+                download_pending = False
+
+                def finish_download():
+                    nonlocal download_pending
+                    download_pending = False
+                    return dialog.isVisible() and is_current()
+
+                def downloaded(target):
+                    if finish_download():
+                        dialog.open_download(target)
+
+                def download_failed(failure):
+                    if finish_download():
+                        self._toast(failure.message)
+
+                def download():
+                    nonlocal download_pending
+                    if download_pending or not is_current():
+                        return
+                    download_pending = True
+                    self._session.call(
+                        "script.target",
+                        {"script_name": name, "target": "download"},
+                        downloaded,
+                        download_failed,
+                    )
+
+                dialog.downloadRequested.connect(download)
             dialog.saveRequested.connect(save)
             dialog.exec()
 

@@ -11,6 +11,25 @@ fn editor() -> ScriptEditor {
 }
 
 #[test]
+fn download_button_requests_the_selected_script() {
+    let ctx = egui::Context::default();
+    let mut editor = editor();
+    editor.data.download_available = true;
+    for _ in 0..3 {
+        frame(&ctx, SIZE, vec![], |ctx| editor.show(ctx, false));
+    }
+    let (_, output) = frame(&ctx, SIZE, vec![], |ctx| editor.show(ctx, false));
+    let pos = text_rect(&output, "下载脚本").center();
+    let cancel = text_rect(&output, "取消").center();
+    let save = text_rect(&output, "保存").center();
+    assert!(pos.x < cancel.x && cancel.x < save.x);
+    assert!((pos.y - cancel.y).abs() < 1.0);
+    frame(&ctx, SIZE, click(pos, true), |ctx| editor.show(ctx, false));
+    let (action, _) = frame(&ctx, SIZE, click(pos, false), |ctx| editor.show(ctx, false));
+    assert!(matches!(action, Some(EditAction::Download(name)) if name == "demo"));
+}
+
+#[test]
 fn no_log_settings_preserve_defaults_saved_values_and_zero() {
     let mut editor = editor();
     let defaults = editor.request().unwrap();

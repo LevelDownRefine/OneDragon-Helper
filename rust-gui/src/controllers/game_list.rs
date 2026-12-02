@@ -409,6 +409,12 @@ impl App {
                         self.request("app.snapshot", json!({}));
                     }
                 }
+                EditAction::Download(name) => {
+                    self.request(
+                        "script.target",
+                        json!({"script_name": name, "target": "download"}),
+                    );
+                }
                 EditAction::Reload => {
                     self.open_editor_after_snapshot = true;
                     if self.backend.is_some() {

@@ -45,11 +45,15 @@ def game_icon_path(script_name: str) -> dict:
 
 def resolve_script_target(script_name: str, target: str) -> dict:
     """复用资源声明与原路径解析，返回 URL、绝对路径或不可用原因。"""
-    if target not in (*_LINKS, "folder", "log", "configfile"):
+    if target not in (*_LINKS, "download", "folder", "log", "configfile"):
         raise ValueError(f"不支持的资源入口：{target}")
     script = get_script(script_name)
     if script is None:
         return _unavailable("尚无脚本或脚本已移除")
+    if target == "download":
+        from src.service.script_download import download_target
+
+        return download_target(script_name)
     if target in _LINKS:
         assert target in _LINKS
         kind, fallback = _LINKS[target]

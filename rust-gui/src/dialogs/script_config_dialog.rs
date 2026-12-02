@@ -93,6 +93,8 @@ pub struct TaskOption {
 
 #[derive(Debug, Deserialize)]
 pub struct EditView {
+    #[serde(default)]
+    download_available: bool,
     pub script_name: String,
     script: Fields,
     weekly_timeouts: [u32; 7],
@@ -250,6 +252,7 @@ fn no_log_input(
 }
 
 pub enum EditAction {
+    Download(String),
     Save(Request),
     Cancel,
     Reload,
@@ -418,6 +421,16 @@ impl ScriptEditor {
                     .clicked()
                 {
                     action = Some(EditAction::Cancel);
+                }
+                if self.data.download_available
+                    && ui
+                        .add_enabled(
+                            !blocked && !self.needs_reload,
+                            crate::dialogs::common::secondary_button("下载脚本"),
+                        )
+                        .clicked()
+                {
+                    action = Some(EditAction::Download(self.data.script_name.clone()));
                 }
                 if blocked {
                     ui.spinner();
