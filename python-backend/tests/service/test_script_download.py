@@ -6,6 +6,28 @@ from src.service.script_download import download_target
 
 class DownloadTests(unittest.TestCase):
     @patch("src.service.script_download.requests.get")
+    def test_each_download_uses_the_current_latest_release(self, get):
+        repo = "longer-sausage/ok-ap"
+        latest = f"https://api.github.com/repos/{repo}/releases/latest"
+        for tag in ("v1.0.0", "v1.1.0"):
+            with self.subTest(tag=tag):
+                filename = f"ok-ap-win32-China-setup-{tag}.exe"
+                get.return_value.json.return_value = {
+                    "tag_name": tag,
+                    "assets": [{"name": filename}],
+                }
+                self.assertEqual(
+                    download_target("ok-ap"),
+                    {
+                        "kind": "url",
+                        "value": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
+                    },
+                )
+        self.assertEqual(
+            [req.args for req in get.call_args_list], [(latest,), (latest,)]
+        )
+
+    @patch("src.service.script_download.requests.get")
     def test_prefer_china_setup_over_global_and_portable(self, get):
         names = [
             "ok-ap-win32-Global-setup-v1.exe",
