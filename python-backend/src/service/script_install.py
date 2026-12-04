@@ -150,6 +150,18 @@ def _install_nsis(package, destination):
     )
 
 
+def _archive_root(path: Path) -> Path:
+    """让解压、发布及临时目录清理共用 Windows 扩展长度路径。"""
+    if os.name != "nt":
+        return path
+    absolute = os.path.abspath(path)
+    if absolute.startswith("\\\\?\\"):
+        return Path(absolute)
+    if absolute.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + absolute[2:])
+    return Path("\\\\?\\" + absolute)
+
+
 def install_script(script_name, report):
     resource = get_script_resources(script_name)
     if not resource or "download" not in resource:
@@ -181,7 +193,8 @@ def install_script(script_name, report):
         if get_script_name(item) == script_name
     )
     cmd = resource.get("cmd_launcher", "")
-    root = Path(get_root_dir()) / "installed" / script_name
+    install_dir = Path(get_root_dir()) / "installed" / script_name
+    root = install_dir if suffix == ".exe" else _archive_root(install_dir)
     root.mkdir(parents=True, exist_ok=True)
     version = str(asset["id"])
     target = root / version
@@ -189,10 +202,11 @@ def install_script(script_name, report):
         # 中断过的安装目录可能已有配置。重试使用新目录，保留之前的文件。
         for candidate in (target, *sorted(root.glob(f"{version}-*"))):
             if (candidate / ".odh-installed").is_file():
+                entry = Path(find_entry(expected, str(candidate), cmd))
                 return {
                     "kind": "path",
                     "tag": release["tag"],
-                    "value": find_entry(expected, str(candidate), cmd),
+                    "value": str(install_dir / entry.relative_to(root)),
                 }
         with tempfile.TemporaryDirectory(dir=root) as temp:
             work = Path(temp)
@@ -209,7 +223,17 @@ def install_script(script_name, report):
                 extracted.mkdir()
                 _extract(package, extracted)
                 entry = Path(find_entry(expected, str(extracted), cmd))
-                (extracted / ".odh-installed").touch()
-                extracted.rename(target)
-                path = target / entry.relative_to(extracted)
-    return {"kind": "path", "tag": release["tag"], "value": str(path)}
+                # 单一外层目录可以直接发布，缩短脚本自身运行时的资源路径。
+                content = extracted
+                if entry.parent != extracted and list(extracted.iterdir()) == [
+                    entry.parent
+                ]:
+                    content = entry.parent
+                (content / ".odh-installed").touch()
+                content.rename(target)
+                path = target / entry.relative_to(content)
+    return {
+        "kind": "path",
+        "tag": release["tag"],
+        "value": str(install_dir / path.relative_to(root)),
+    }

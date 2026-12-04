@@ -1,5 +1,6 @@
 import hashlib
 import io
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -49,12 +50,33 @@ class ScriptInstallTests(unittest.TestCase):
         self.archive("portable/MAA.exe", "portable/MAA.Updater.exe")
         progress = Mock()
         result = installer.install_script("MAA", progress)
-        entry = self.root / "installed/MAA/123/portable/MAA.exe"
+        entry = self.root / "installed/MAA/123/MAA.exe"
         self.assertEqual(result, {"kind": "path", "tag": "v1.2.3", "value": str(entry)})
         self.assertEqual(entry.read_bytes(), b"entry")
         self.assertEqual(installer.install_script("MAA", progress), result)
         self.get.assert_called_once()
         progress.assert_called_once()
+
+    def test_long_archive_paths_and_sibling_resources(self):
+        deep = "/".join(["resource" * 6] * 5 + ["library.dll"])
+        self.archive("portable/MAA.exe", "portable/" + deep, "license.txt")
+        result = installer.install_script("MAA", Mock())
+        version = self.root / "installed/MAA/123"
+        self.addCleanup(shutil.rmtree, installer._archive_root(version))
+        self.assertEqual(result["value"], str(version / "portable/MAA.exe"))
+        resource = installer._archive_root(version) / "portable" / deep
+        self.assertGreater(len(str(version / "portable" / deep)), 260)
+        self.assertEqual(resource.read_bytes(), b"entry")
+        self.assertTrue((version / "license.txt").is_file())
+        self.assertEqual(installer.install_script("MAA", Mock()), result)
+
+    def test_invalid_archive_after_long_file_cleans_staging(self):
+        deep = "/".join(["resource" * 6] * 5 + ["library.dll"])
+        self.archive(deep, "../escape")
+        with self.assertRaisesRegex(ValueError, "无效路径"):
+            installer.install_script("MAA", Mock())
+        root = self.root / "installed/MAA"
+        self.assertEqual([p.name for p in root.iterdir()], [".install.lock"])
 
     def test_rejected_packages_leave_no_published_directory(self):
         for name, failure in (
