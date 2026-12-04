@@ -284,6 +284,22 @@ impl App {
             self.receive_wallpaper(&reply.method, reply.result);
             return;
         }
+        if reply.method == "script.install.start"
+            || (reply.method == "job.poll"
+                && self.editor.as_ref().is_some_and(ScriptEditor::installing))
+        {
+            let applied = reply.result.and_then(|value| {
+                self.editor
+                    .as_mut()
+                    .ok_or_else(|| Failure::transport("安装窗口已关闭"))?
+                    .receive_install(&reply.method, value)
+                    .map_err(Failure::transport)
+            });
+            if let Err(failure) = applied {
+                self.fail(failure);
+            }
+            return;
+        }
         if reply.method.starts_with("update.")
             || (self.update_dialog.is_some()
                 && matches!(reply.method.as_str(), "job.poll" | "job.cancel"))
@@ -641,9 +657,11 @@ impl App {
     }
 
     fn background_task_active(&self) -> bool {
-        self.backup_dialog
-            .as_ref()
-            .is_some_and(BackupDialog::active)
+        self.editor.as_ref().is_some_and(ScriptEditor::installing)
+            || self
+                .backup_dialog
+                .as_ref()
+                .is_some_and(BackupDialog::active)
             || self.drop_dialog.as_ref().is_some_and(DropDialog::active)
             || self
                 .update_dialog
@@ -719,6 +737,11 @@ impl eframe::App for App {
         }
         if !self.request_pending
             && let Some(request) = self.backup_dialog.as_mut().and_then(BackupDialog::poll)
+        {
+            self.request(&request.method, request.params);
+        }
+        if !self.request_pending
+            && let Some(request) = self.editor.as_mut().and_then(ScriptEditor::poll_install)
         {
             self.request(&request.method, request.params);
         }

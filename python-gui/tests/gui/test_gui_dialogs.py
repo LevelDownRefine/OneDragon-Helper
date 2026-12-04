@@ -140,7 +140,7 @@ class TestNoLogSettings(unittest.TestCase):
                 "识别入口", [b.text() for b in dialog.findChildren(QPushButton)]
             )
             buttons = [
-                b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
+                b for b in dialog.findChildren(QPushButton) if b.text() == "下载安装"
             ]
             self.assertEqual(len(buttons), int(supported))
             if supported:

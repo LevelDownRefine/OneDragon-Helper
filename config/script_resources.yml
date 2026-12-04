@@ -5,6 +5,7 @@ scripts:
   ok-ap:
     download:
       repo: longer-sausage/ok-ap
+      exe_installer: nsis
       assets:
       - 'ok-ap-win32-China-setup-*.exe'
       - 'ok-ap-win32-Global-setup-*.exe'
@@ -55,6 +56,7 @@ scripts:
   ok-ef:
     download:
       repo: AliceJump/ok-end-field
+      exe_installer: nsis
       assets:
       - 'ok-ef-win32-China-setup-*.exe'
       - 'ok-ef-win32-Global-setup-*.exe'

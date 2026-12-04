@@ -416,10 +416,7 @@ impl App {
                     );
                 }
                 EditAction::Download(name) => {
-                    self.request(
-                        "script.target",
-                        json!({"script_name": name, "target": "download"}),
-                    );
+                    self.request("script.install.start", json!({"script_name": name}));
                 }
                 EditAction::OpenReleasePage(value) => {
                     let ctx = self.ctx.clone();

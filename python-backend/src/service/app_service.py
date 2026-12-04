@@ -112,6 +112,13 @@ class AppService:
     def start_backup(self) -> dict:
         return self.jobs.start("backup", self.create_backup)
 
+    def start_script_install(self, script_name: str) -> dict:
+        from src.service.script_install import install_script
+
+        return self.jobs.start(
+            "script.install", lambda: install_script(script_name, self.jobs.progress)
+        )
+
     def start_restore(self, zip_path: str, confirmed: bool) -> dict:
         if (
             confirmed is not True

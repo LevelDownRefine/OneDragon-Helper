@@ -301,6 +301,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
     methods = {
         "app.snapshot": service.app_snapshot,
         "backup.start": service.start_backup,
+        "script.install.start": service.start_script_install,
         "restore.start": service.start_restore,
         "job.poll": service.poll_job,
         "job.cancel": service.cancel_job,
@@ -359,6 +360,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
         "script.edit_view",
     }
     session_only = {
+        "script.install.start",
         "backup.start",
         "restore.start",
         "job.poll",

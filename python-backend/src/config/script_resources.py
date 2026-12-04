@@ -16,6 +16,7 @@ class GamePath(TypedDict):
 
 
 class DownloadSource(TypedDict):
+    exe_installer: NotRequired[str]
     repo: str
     assets: list[str]
 
@@ -95,7 +96,9 @@ def _validate_script(value: dict, name: str) -> None:
 
     if "download" in value:
         source = value["download"]
-        _fields(source, {"repo", "assets"}, set(), f"{name}/download")
+        _fields(source, {"repo", "assets"}, {"exe_installer"}, f"{name}/download")
+        if "exe_installer" in source:
+            assert source["exe_installer"] == "nsis", f"{name}/download 未知安装器"
         assert "repo" in source and "assets" in source
         assert isinstance(source["repo"], str) and re.fullmatch(
             r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", source["repo"]

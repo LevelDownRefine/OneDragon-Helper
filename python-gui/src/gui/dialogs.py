@@ -665,6 +665,16 @@ class SingleScriptConfigDialog(FormDialogBase):
             self.path_input.setText(path)
 
     def open_download(self, target):
+        self.set_pending(False)
+        if (
+            target["kind"] == "path"
+            and isinstance(target["value"], str)
+            and target["value"]
+        ):
+            self.path_input.setText(target["value"])
+            self.install_status.setText("已安装，保存后使用此路径")
+            return
+        self.install_status.hide()
         if target["kind"] == "release_page":
             box = styled_msg_box(
                 self, QMessageBox.Warning, "脚本下载", target["reason"]
@@ -679,8 +689,48 @@ class SingleScriptConfigDialog(FormDialogBase):
                 show_warning(self, "无法打开官方发布页")
         elif target["kind"] == "unavailable":
             show_warning(self, target["reason"])
-        elif target["kind"] != "url" or not webbrowser.open(target["value"]):
-            show_warning(self, "无法在浏览器中下载脚本")
+        else:
+            show_warning(self, "安装结果缺少启动文件")
+
+    def install_progress(self, received=0, total=0):
+        self.set_pending(True)
+        text = (
+            "正在获取安装包…"
+            if not total
+            else (
+                f"正在下载 {received * 100 // total}%"
+                if received < total
+                else "正在校验并安装…"
+            )
+        )
+        self.install_status.setText(text)
+        self.install_status.show()
+
+    def local_install(self):
+        from src.utils.utils_job import InvalidJob
+
+        try:
+            job = self._app_service.start_script_install(self.script_name)
+        except InvalidJob as exc:
+            show_warning(self, str(exc))
+            return
+        self.install_progress()
+
+        def poll():
+            reply = self._app_service.poll_job(job["id"])
+            if reply["state"] == "running":
+                if "progress" in reply:
+                    progress = reply["progress"]
+                    self.install_progress(progress["received"], progress["total"])
+                QTimer.singleShot(400, self, poll)
+            elif reply["state"] == "succeeded":
+                self.open_download(reply["result"])
+            else:
+                self.set_pending(False)
+                self.install_status.hide()
+                show_warning(self, reply["error"])
+
+        poll()
 
     def init_ui(self):
         """用 QGridLayout：所有 label 在 col 0、input 在 col 1（固定宽），自动等宽对齐。"""
@@ -930,17 +980,11 @@ class SingleScriptConfigDialog(FormDialogBase):
         )
         if self._download_available and self._edit_view is None:
             self.entryRequested.connect(self.find_local_entry)
-            self.downloadRequested.connect(
-                lambda: self.open_download(
-                    self._app_service.resolve_script_target(
-                        self.script_name, "download"
-                    )
-                )
-            )
+            self.downloadRequested.connect(self.local_install)
         footer = self._make_footer(
             "保存",
             self.save_data,
-            secondary_actions=(("下载脚本", self.downloadRequested.emit),)
+            secondary_actions=(("下载安装", self.downloadRequested.emit),)
             if self._download_available
             else (),
         )
@@ -969,6 +1013,10 @@ class SingleScriptConfigDialog(FormDialogBase):
             self.resize(self.width(), 720)
         else:
             layout.addLayout(grid)
+        self.install_status = QLabel(self)
+        self.install_status.setStyleSheet(f"color: {TEXT_MUTED};")
+        self.install_status.hide()
+        layout.addWidget(self.install_status)
         layout.addLayout(footer)
 
     def _update_no_log_controls(self):

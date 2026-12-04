@@ -11,7 +11,7 @@ from src.config.script_resources import get_script_resources
 logger = logging.getLogger(__name__)
 
 
-def download_target(script_name: str) -> dict:
+def release_package(script_name: str) -> dict:
     resource = get_script_resources(script_name)
     if not resource or "download" not in resource:
         return {"kind": "unavailable", "reason": "该脚本尚未配置下载源"}
@@ -47,7 +47,11 @@ def download_target(script_name: str) -> dict:
                         and isinstance(url, str)
                         and url.startswith("https://github.com/")
                     ):
-                        return {"kind": "url", "value": url}
+                        return {
+                            "kind": "asset",
+                            "asset": asset,
+                            "page": f"{page}/tag/{quote(tag, safe='')}",
+                        }
             logger.warning(
                 "%s %s 未匹配到可下载的附件，实际附件：%s",
                 repo,
@@ -64,3 +68,10 @@ def download_target(script_name: str) -> dict:
         "value": page,
         "reason": f"{repo} 正式版信息格式无效",
     }
+
+
+def download_target(script_name: str) -> dict:
+    package = release_package(script_name)
+    if package["kind"] == "asset":
+        return {"kind": "url", "value": package["asset"]["browser_download_url"]}
+    return package
