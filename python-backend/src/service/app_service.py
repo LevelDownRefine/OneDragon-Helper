@@ -229,15 +229,20 @@ class AppService:
         return bool(resource and "download" in resource)
 
     def find_script_entry(self, script_name: str, directory: str = "") -> str:
+        script = self.get_script(script_name)
+        if script is None:
+            raise InvalidScript("脚本已不存在，请刷新列表")
+        assert "script_path" in script
+        return self._find_entry_for_path(script_name, script["script_path"], directory)
+
+    @staticmethod
+    def _find_entry_for_path(script_name: str, path: str, directory: str) -> str:
         from src.config.script_resources import get_script_resources
         from src.service.script_entry import find_entry
 
-        script = self.get_script(script_name)
         resource = get_script_resources(script_name)
-        if script is None or not resource or "download" not in resource:
+        if not resource or "download" not in resource:
             raise InvalidScript("该脚本不支持入口识别")
-        assert "script_path" in script
-        path = script["script_path"]
         if not path:
             path = next(
                 (
@@ -254,7 +259,7 @@ class AppService:
         if path and os.path.isfile(resolve_script_path(path)):
             return path
         try:
-            return self.find_script_entry(script_name)
+            return self._find_entry_for_path(script_name, path, "")
         except InvalidScript as exc:
             logging.getLogger(__name__).debug("未自动回填 %s：%s", script_name, exc)
             return path
