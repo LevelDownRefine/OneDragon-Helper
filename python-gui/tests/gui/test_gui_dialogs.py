@@ -136,6 +136,9 @@ class TestNoLogSettings(unittest.TestCase):
 
         for supported in (True, False):
             dialog = self.dialog(download_available=supported)
+            self.assertNotIn(
+                "识别入口", [b.text() for b in dialog.findChildren(QPushButton)]
+            )
             buttons = [
                 b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
             ]

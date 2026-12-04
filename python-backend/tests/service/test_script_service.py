@@ -90,6 +90,37 @@ class ScriptServiceTestBase(unittest.TestCase):
 
 
 class TestScriptEdit(ScriptServiceTestBase):
+    def test_editor_prefills_only_a_unique_shortcut_without_writing(self):
+        entry = self.config.parent / "March7th Launcher.exe"
+        entry.touch()
+        script = {"script_id": "March7th-Launcher", "script_path": ""}
+        original = self.config.read_bytes()
+        with (
+            patch.object(self.service, "get_script", return_value=script),
+            patch.object(self.service, "weekly_inputs", return_value=[60] * 7),
+            patch.object(self.service, "get_script_switches", return_value=[]),
+            patch.object(self.service, "get_script_options", return_value=[]),
+            patch("src.service.script_entry._shortcut_targets") as scan,
+        ):
+            for path, candidates, expected in (
+                ("", [entry], str(entry)),
+                ("old/March7th Launcher.exe", [], "old/March7th Launcher.exe"),
+                ("", [entry, self.config.parent / "other" / entry.name], ""),
+                (str(entry), [], str(entry)),
+            ):
+                with self.subTest(path=path, candidates=candidates):
+                    script["script_path"] = path
+                    scan.reset_mock()
+                    scan.return_value = candidates
+                    view = self.service.script_edit_view("March7th-Launcher")
+                    self.assertEqual(view["script"]["script_path"], expected)
+                    self.assertEqual(script["script_path"], path)
+                    if path == str(entry):
+                        scan.assert_not_called()
+                    else:
+                        scan.assert_called_once_with(("March7th Launcher.exe",))
+        self.assertEqual(self.config.read_bytes(), original)
+
     def test_discovered_cmd_keeps_weekly_settings_and_native_config(self):
         edit = replace(
             self.edit(script_path="D:/old/ok-ww.exe"),

@@ -448,27 +448,6 @@ impl ScriptEditor {
                 {
                     action = Some(EditAction::Download(self.data.script_name.clone()));
                 }
-                if self.data.download_available {
-                    ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
-                        egui::containers::menu::MenuButton::from_button(
-                            crate::dialogs::common::secondary_button("识别入口"),
-                        )
-                        .ui(ui, |ui| {
-                            if ui.button("桌面和开始菜单").clicked() {
-                                action = Some(EditAction::FindEntry {
-                                    name: self.data.script_name.clone(),
-                                    directory: String::new(),
-                                });
-                                ui.close();
-                            }
-                            if ui.button("选择安装目录").clicked() {
-                                self.picker =
-                                    Some(FilePicker::start(ui.ctx().clone(), FileKind::Directory));
-                                ui.close();
-                            }
-                        });
-                    });
-                }
                 if blocked {
                     ui.spinner();
                 }
@@ -496,11 +475,22 @@ impl ScriptEditor {
                 ui.add(crate::dialogs::common::text_input(&mut fields.display_name));
                 ui.end_row();
                 ui.label("脚本路径");
-                if crate::dialogs::common::path_input(ui, &mut fields.script_path).1 {
-                    self.picker = Some(FilePicker::start(
-                        ui.ctx().clone(),
-                        crate::dialogs::file_picker::FileKind::Script,
-                    ));
+                if self.data.download_available {
+                    crate::dialogs::common::path_input_with(ui, &mut fields.script_path, |ui| {
+                        ui.menu_button("浏览…", |ui| {
+                            for (label, kind) in [
+                                ("选择启动文件", FileKind::Script),
+                                ("选择安装目录", FileKind::Directory),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    self.picker = Some(FilePicker::start(ui.ctx().clone(), kind));
+                                    ui.close();
+                                }
+                            }
+                        });
+                    });
+                } else if crate::dialogs::common::path_input(ui, &mut fields.script_path).1 {
+                    self.picker = Some(FilePicker::start(ui.ctx().clone(), FileKind::Script));
                 }
                 ui.end_row();
                 ui.label("脚本类型");

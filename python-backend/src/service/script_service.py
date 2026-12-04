@@ -162,16 +162,20 @@ _EXAMPLE_FIELDS = (
 )
 
 
-def _example_preset(file_path: str) -> dict:
-    if not file_path.lower().endswith(".exe"):
-        return {}
+def example_scripts() -> list[dict]:
     path = safe_path_join(get_root_dir(), "config", "config.example.yml")
     data = load_data(path, file_format="yaml", cached=True)
     assert isinstance(data, dict) and "script_list" in data
+    return data["script_list"]
+
+
+def _example_preset(file_path: str) -> dict:
+    if not file_path.lower().endswith(".exe"):
+        return {}
     target = os.path.basename(file_path).casefold()
     matches = [
         item
-        for item in data["script_list"]
+        for item in example_scripts()
         if item["script_path"].replace("\\", "/").rsplit("/", 1)[-1].casefold()
         == target
     ]

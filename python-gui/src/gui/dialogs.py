@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -634,17 +635,23 @@ class SingleScriptConfigDialog(FormDialogBase):
 
     _dialog_background = BG_CARD
 
-    def choose_entry_source(self):
-        box = styled_msg_box(
-            self, QMessageBox.Question, "识别脚本入口", "从哪里查找启动文件？"
+    def browse_file(self):
+        if not self._download_available:
+            return super().browse_file()
+        menu = QMenu(self)
+        menu.setFont(self.path_input.font())
+        menu.setStyleSheet(
+            f"QMenu {{background: {BG_CARD}; color: {TEXT}; border: 1px solid {BORDER};}} QMenu::item {{padding: 5px 12px;}} QMenu::item:selected {{background: {BLUE};}}"
         )
-        shortcuts = box.addButton("桌面和开始菜单", QMessageBox.ActionRole)
-        folder = box.addButton("选择安装目录", QMessageBox.ActionRole)
-        box.addButton("取消", QMessageBox.RejectRole)
-        box.exec()
-        if box.clickedButton() == shortcuts:
-            self.entryRequested.emit("")
-        elif box.clickedButton() == folder:
+        file = menu.addAction("选择启动文件")
+        folder = menu.addAction("选择安装目录")
+        selected = menu.exec(
+            self.path_input.mapToGlobal(self.path_input.rect().bottomLeft())
+        )
+        menu.deleteLater()
+        if selected == file:
+            super().browse_file()
+        elif selected == folder:
             directory = QFileDialog.getExistingDirectory(self, "选择脚本安装或解压目录")
             if directory:
                 self.entryRequested.emit(directory)
@@ -904,12 +911,12 @@ class SingleScriptConfigDialog(FormDialogBase):
                 tasks.addLayout(section)
             grid.addWidget(self._make_label("任务:"), timeout_row + 2, 0, Qt.AlignTop)
             grid.addLayout(tasks, timeout_row + 2, 1, 1, 2)
-        available = (
+        self._download_available = (
             self._edit_view.get("download_available", False)
             if self._edit_view is not None
             else self._app_service.script_download_available(self.script_name)
         )
-        if available and self._edit_view is None:
+        if self._download_available and self._edit_view is None:
             self.entryRequested.connect(self.find_local_entry)
             self.downloadRequested.connect(
                 lambda: self.open_download(
@@ -921,11 +928,8 @@ class SingleScriptConfigDialog(FormDialogBase):
         footer = self._make_footer(
             "保存",
             self.save_data,
-            secondary_actions=(
-                ("识别入口", self.choose_entry_source),
-                ("下载脚本", self.downloadRequested.emit),
-            )
-            if available
+            secondary_actions=(("下载脚本", self.downloadRequested.emit),)
+            if self._download_available
             else (),
         )
 
