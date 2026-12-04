@@ -36,10 +36,12 @@ fn install_polls_and_prefills_only_after_success() {
         .receive_install("script.install.start", json!({"id":"j"}))
         .unwrap();
     assert_eq!(editor.poll_install().unwrap().params["job_id"], "j");
-    editor.receive_install("job.poll", json!({"id":"j","kind":"script.install","state":"running","progress":{"received":4,"total":10}})).unwrap();
+    editor.receive_install("job.poll", json!({"id":"j","kind":"script.install","state":"running","progress":{"received":4194304,"total":10485760}})).unwrap();
+    assert_eq!(editor.install_status, "正在下载 40%（4.0 / 10.0 MiB）");
     assert!(editor.installing());
     assert_eq!(editor.data.script.script_path, "demo.exe");
-    editor.receive_install("job.poll",json!({"id":"j","kind":"script.install","state":"succeeded","result":{"kind":"path","value":"D:/installed/demo.exe"}})).unwrap();
+    editor.receive_install("job.poll",json!({"id":"j","kind":"script.install","state":"succeeded","result":{"kind":"path","tag":"v1.2","value":"D:/installed/demo.exe"}})).unwrap();
+    assert!(editor.install_status.contains("v1.2"));
     assert!(!editor.installing());
     assert_eq!(
         editor.request().unwrap().params["config_patch"]["script_path"],

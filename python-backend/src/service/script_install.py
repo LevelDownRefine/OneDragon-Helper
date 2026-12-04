@@ -191,6 +191,7 @@ def install_script(script_name, report):
             if (candidate / ".odh-installed").is_file():
                 return {
                     "kind": "path",
+                    "tag": release["tag"],
                     "value": find_entry(expected, str(candidate), cmd),
                 }
         with tempfile.TemporaryDirectory(dir=root) as temp:
@@ -211,4 +212,4 @@ def install_script(script_name, report):
                 (extracted / ".odh-installed").touch()
                 extracted.rename(target)
                 path = target / entry.relative_to(extracted)
-    return {"kind": "path", "value": str(path)}
+    return {"kind": "path", "tag": release["tag"], "value": str(path)}

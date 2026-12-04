@@ -350,7 +350,12 @@ impl ScriptEditor {
             ) && total > 0
             {
                 self.install_status = if received < total {
-                    format!("正在下载 {}%", received.saturating_mul(100) / total)
+                    format!(
+                        "正在下载 {}%（{:.1} / {:.1} MiB）",
+                        received.saturating_mul(100) / total,
+                        received as f64 / 1_048_576.0,
+                        total as f64 / 1_048_576.0,
+                    )
                 } else {
                     "正在校验并安装…".into()
                 };
@@ -376,7 +381,10 @@ impl ScriptEditor {
                         .ok_or("安装路径无效")?
                         .into(),
                 );
-                self.install_status = "已安装，保存后使用此路径".into();
+                self.install_status = match target["tag"].as_str() {
+                    Some(tag) if !tag.is_empty() => format!("已安装 {tag}，保存后使用此路径"),
+                    _ => "已安装，保存后使用此路径".into(),
+                };
             }
             Some("release_page") => self.offer_release_page(
                 target["reason"].as_str().ok_or("缺少失败原因")?.into(),

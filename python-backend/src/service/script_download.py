@@ -19,11 +19,35 @@ def release_package(script_name: str) -> dict:
     repo = source["repo"]
     page = f"https://github.com/{repo}/releases"
     try:
-        response = requests.get(
-            f"https://api.github.com/repos/{repo}/releases/latest", timeout=(5, 12)
-        )
-        response.raise_for_status()
-        release = response.json()
+        releases_url = f"https://api.github.com/repos/{repo}/releases"
+        response = requests.get(f"{releases_url}/latest", timeout=(5, 12))
+        if response.status_code == 404:
+            response = requests.get(
+                releases_url, params={"per_page": 10}, timeout=(5, 12)
+            )
+            response.raise_for_status()
+            releases = response.json()
+            if not isinstance(releases, list):
+                raise ValueError("发布列表格式无效")
+            release = next(
+                (
+                    item
+                    for item in releases
+                    if isinstance(item, dict)
+                    and item.get("draft", None) is False
+                    and item.get("prerelease", None) is False
+                ),
+                None,
+            )
+            if release is None:
+                return {
+                    "kind": "release_page",
+                    "value": page,
+                    "reason": f"{repo} 最近没有正式版",
+                }
+        else:
+            response.raise_for_status()
+            release = response.json()
     except (requests.RequestException, ValueError) as exc:
         return {
             "kind": "release_page",
@@ -50,6 +74,7 @@ def release_package(script_name: str) -> dict:
                         return {
                             "kind": "asset",
                             "asset": asset,
+                            "tag": tag,
                             "page": f"{page}/tag/{quote(tag, safe='')}",
                         }
             logger.warning(

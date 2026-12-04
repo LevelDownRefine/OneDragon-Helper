@@ -29,6 +29,7 @@ class ScriptInstallTests(unittest.TestCase):
         }
         self.release.return_value = {
             "kind": "asset",
+            "tag": "v1.2.3",
             "asset": asset,
             "page": "https://github.com/example/releases",
         }
@@ -49,7 +50,7 @@ class ScriptInstallTests(unittest.TestCase):
         progress = Mock()
         result = installer.install_script("MAA", progress)
         entry = self.root / "installed/MAA/123/portable/MAA.exe"
-        self.assertEqual(result, {"kind": "path", "value": str(entry)})
+        self.assertEqual(result, {"kind": "path", "tag": "v1.2.3", "value": str(entry)})
         self.assertEqual(entry.read_bytes(), b"entry")
         self.assertEqual(installer.install_script("MAA", progress), result)
         self.get.assert_called_once()

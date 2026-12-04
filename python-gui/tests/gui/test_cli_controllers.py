@@ -323,10 +323,15 @@ class ControllerTests(TestCase):
                 "id": "j",
                 "kind": "script.install",
                 "state": "succeeded",
-                "result": {"kind": "path", "value": "D:/installed/A.exe"},
+                "result": {
+                    "kind": "path",
+                    "tag": "v1.2",
+                    "value": "D:/installed/A.exe",
+                },
             },
         )
         self.assertEqual(dialog.path_input.text(), "D:/installed/A.exe")
+        self.assertIn("v1.2", dialog.install_status.text())
         self.assertEqual(len(self.transport.requests), before + 2)
         self.assertTrue(button.isEnabled())
         self.assertFalse(self.session.busy)

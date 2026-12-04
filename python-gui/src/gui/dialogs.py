@@ -672,7 +672,8 @@ class SingleScriptConfigDialog(FormDialogBase):
             and target["value"]
         ):
             self.path_input.setText(target["value"])
-            self.install_status.setText("已安装，保存后使用此路径")
+            tag = target.get("tag", "")
+            self.install_status.setText(f"已安装 {tag}".rstrip() + "，保存后使用此路径")
             return
         self.install_status.hide()
         if target["kind"] == "release_page":
@@ -699,6 +700,7 @@ class SingleScriptConfigDialog(FormDialogBase):
             if not total
             else (
                 f"正在下载 {received * 100 // total}%"
+                f"（{received / 1048576:.1f} / {total / 1048576:.1f} MiB）"
                 if received < total
                 else "正在校验并安装…"
             )
