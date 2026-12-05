@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QMenu,
@@ -323,20 +322,12 @@ def styled_msg_box(parent, icon, title, text):
     return box
 
 
-def choose_script_preset(presets):
-    """返回快捷条目标识。空串表示选文件，None 表示取消。"""
-    if not presets:
-        return ""
-    labels = [item["display_name"] for item in presets]
-    file_label = "选择脚本文件…"
-    selected, accepted = QInputDialog.getItem(
-        None, "添加脚本", "选择内置脚本或本地文件", [*labels, file_label], 0, False
-    )
-    if not accepted:
+def choose_script_to_add(presets):
+    """返回已确认的添加参数，取消时返回 None。"""
+    dialog = _ScriptPresetDialog(presets)
+    if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
-    return (
-        "" if selected == file_label else presets[labels.index(selected)]["script_name"]
-    )
+    return dialog.selection
 
 
 def show_warning(parent, text: str) -> None:
@@ -510,6 +501,80 @@ class FormDialogBase(FramelessWindowMixin, QDialog):
     def browse_file(self):
         """弹出文件选择对话框，选中后写入 self.path_input。"""
         _browse_script_file(self, self.path_input)
+
+
+class _ScriptPresetDialog(FormDialogBase):
+    def __init__(self, presets):
+        super().__init__()
+        self.setWindowTitle("添加脚本")
+        self.selection = {}
+        self.file_path = ""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.addWidget(self._make_label("快捷添加"))
+        if presets:
+            row = QHBoxLayout()
+            self.combo = self._make_combo([])
+            for item in presets:
+                self.combo.addItem(item["display_name"], item["script_name"])
+            row.addWidget(self.combo)
+            add = QPushButton("添加")
+            add.setStyleSheet(self._PRIMARY_BTN_STYLE)
+            add.setFixedSize(100, INPUT_FIXED_H)
+            add.clicked.connect(self._add_preset)
+            row.addWidget(add)
+            layout.addLayout(row)
+        else:
+            empty = QLabel("所有内置脚本均已添加。")
+            empty.setStyleSheet(
+                f"color: {TEXT_MUTED}; border: none; background: transparent;"
+            )
+            layout.addWidget(empty)
+
+        layout.addWidget(self._make_label("从本地添加"))
+        local_row = QHBoxLayout()
+        self.browse = QPushButton("选择文件…")
+        self.browse.setStyleSheet(self._SECONDARY_BTN_STYLE)
+        self.browse.setFixedSize(INPUT_FIXED_W, INPUT_FIXED_H)
+        self.browse.clicked.connect(self._choose_file)
+        local_row.addWidget(self.browse)
+        self.add_local = QPushButton("添加")
+        self.add_local.setStyleSheet(self._PRIMARY_BTN_STYLE)
+        self.add_local.setFixedSize(100, INPUT_FIXED_H)
+        self.add_local.setEnabled(False)
+        self.add_local.clicked.connect(self._add_file)
+        local_row.addWidget(self.add_local)
+        layout.addLayout(local_row)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        cancel = QPushButton("取消")
+        cancel.setStyleSheet(self._SECONDARY_BTN_STYLE)
+        cancel.setMinimumSize(80, 28)
+        cancel.clicked.connect(self.reject)
+        footer.addWidget(cancel)
+        layout.addLayout(footer)
+
+    def _add_preset(self):
+        self.selection = {"preset": self.combo.currentData()}
+        self.accept()
+
+    def _choose_file(self):
+        path = pick_file(self, "选择脚本文件", SCRIPT_FILE_FILTER)
+        if path:
+            self.file_path = path
+            self.browse.setText(
+                self.browse.fontMetrics().elidedText(
+                    os.path.basename(path), Qt.ElideMiddle, INPUT_FIXED_W - 40
+                )
+            )
+            self.browse.setToolTip(path)
+            self.add_local.setEnabled(True)
+
+    def _add_file(self):
+        assert self.file_path
+        self.selection = {"file_path": self.file_path}
+        self.accept()
 
 
 class CountdownConfirmDialogBase(FormDialogBase):

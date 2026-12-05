@@ -74,7 +74,9 @@ impl ListDialog {
         .show(ctx, !blocked, |ui| {
             crate::dialogs::common::dialog_body(ui, |ui| {
                 ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
-                    if !self.presets.is_empty() {
+                    if self.remove.is_none() && self.presets.is_empty() {
+                        ui.label("所有内置脚本均已添加。");
+                    } else if !self.presets.is_empty() {
                         crate::dialogs::common::form_section(ui, "快捷添加", |ui| {
                             ui.horizontal_wrapped(|ui| {
                                 for preset in &self.presets {
@@ -94,7 +96,7 @@ impl ListDialog {
                         if self.remove.is_some() {
                             "确认移除"
                         } else {
-                            "脚本文件"
+                            "从本地添加"
                         },
                         |ui| {
                             if let Some((name, display)) = &self.remove {
