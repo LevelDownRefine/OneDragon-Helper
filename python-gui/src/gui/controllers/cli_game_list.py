@@ -16,6 +16,7 @@ class CliGameListController(GameListController):
         super().__init__(None, toast, on_reload, parent)
         self._session = session
         self._enabled = []
+        self._available_presets = []
         self._generation = 0
         self._editing = False
         self._mutating = False
@@ -35,6 +36,7 @@ class CliGameListController(GameListController):
                 return
             if not valid_snapshot(snapshot):
                 raise ValueError("脚本列表无效")
+            self._available_presets = snapshot.get("available_presets", [])
             games = [
                 {
                     "display_name": row["display_name"],
@@ -105,13 +107,16 @@ class CliGameListController(GameListController):
 
     @Slot()
     def addScript(self):
-        from gui.dialogs import SCRIPT_FILE_FILTER, pick_file
+        from gui.dialogs import choose_script_to_add
 
-        path = pick_file(None, "选择脚本文件", SCRIPT_FILE_FILTER)
-        if path:
-            self._write(
-                "script.add", {"file_path": path}, "已添加脚本", self.gameAdded.emit
+        selection = choose_script_to_add(self._available_presets)
+        if selection is not None:
+            message = (
+                "已添加脚本，请配置路径或下载安装"
+                if "preset" in selection
+                else "已添加脚本"
             )
+            self._write("script.add", selection, message, self.gameAdded.emit)
 
     @Slot("QVariantList", result=bool)
     def dropScripts(self, urls):

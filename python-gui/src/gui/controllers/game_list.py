@@ -346,13 +346,16 @@ class GameListController(QObject):
     @Slot()
     def addScript(self):
         """弹出文件选择框，选完追加脚本到 config.yml 并重建列表。"""
-        from gui.dialogs import SCRIPT_FILE_FILTER, pick_file
+        from gui.dialogs import choose_script_to_add
 
-        file_path = pick_file(None, "选择脚本文件", SCRIPT_FILE_FILTER)
-        if not file_path:
-            return
-        _, message = self._add_script(file_path)
-        self._toast(message)
+        selection = choose_script_to_add(
+            self._app_service.app_snapshot()["available_presets"]
+        )
+        if selection is not None:
+            _, message = self._add_script(
+                selection.get("file_path", ""), preset=selection.get("preset", "")
+            )
+            self._toast(message)
 
     def _script_drop_paths(self, urls: list) -> list[str]:
         """筛选本地脚本文件；快捷方式的启动信息由 service 解析。"""
@@ -398,10 +401,14 @@ class GameListController(QObject):
             self._toast("\n".join([summary, *details]))
         return added > 0
 
-    def _add_script(self, file_path: str) -> tuple[str, str]:
+    def _add_script(self, file_path: str, *, preset: str = "") -> tuple[str, str]:
         """添加单个脚本并返回状态与提示，调用方统一展示结果。"""
         try:
-            result = self._app_service.add_script(file_path)
+            result = (
+                self._app_service.add_script(preset=preset)
+                if preset
+                else self._app_service.add_script(file_path)
+            )
         except InvalidScript as exc:
             logger.warning("读取脚本未完成：%s", file_path, exc_info=True)
             return "failed", f"无法添加 {os.path.basename(file_path)}：{exc}"

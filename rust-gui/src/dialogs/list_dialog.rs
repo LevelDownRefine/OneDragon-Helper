@@ -13,6 +13,7 @@ pub struct ListDialog {
     remove: Option<(String, String)>,
     path: String,
     picker: Option<FilePicker>,
+    presets: Vec<onedragon_rust_gui::model::ScriptPreset>,
     error: Option<String>,
     needs_reload: bool,
 }
@@ -23,9 +24,15 @@ impl ListDialog {
             remove: None,
             path: String::new(),
             picker: None,
+            presets: Vec::new(),
             error: None,
             needs_reload: false,
         }
+    }
+
+    pub fn with_presets(mut self, presets: Vec<onedragon_rust_gui::model::ScriptPreset>) -> Self {
+        self.presets = presets;
+        self
     }
 
     pub fn remove(name: String, display: String) -> Self {
@@ -67,12 +74,29 @@ impl ListDialog {
         .show(ctx, !blocked, |ui| {
             crate::dialogs::common::dialog_body(ui, |ui| {
                 ui.add_enabled_ui(!blocked && !self.needs_reload, |ui| {
+                    if self.remove.is_none() && self.presets.is_empty() {
+                        ui.label("所有内置脚本均已添加。");
+                    } else if !self.presets.is_empty() {
+                        crate::dialogs::common::form_section(ui, "快捷添加", |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                for preset in &self.presets {
+                                    if ui.button(&preset.display_name).clicked() {
+                                        action = Some(ListAction::Request(Request {
+                                            method: "script.add".into(),
+                                            params: json!({"preset": preset.script_name}),
+                                        }));
+                                    }
+                                }
+                            });
+                            ui.label("添加后可在子脚本配置中设置路径或下载安装。");
+                        });
+                    }
                     crate::dialogs::common::form_section(
                         ui,
                         if self.remove.is_some() {
                             "确认移除"
                         } else {
-                            "脚本文件"
+                            "从本地添加"
                         },
                         |ui| {
                             if let Some((name, display)) = &self.remove {

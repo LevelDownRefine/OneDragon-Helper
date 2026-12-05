@@ -9,6 +9,7 @@ from src.config.set_config import (
     get_weekly_task,
     is_adapted,
 )
+from src.service.script_service import available_presets
 from src.utils.utils_config import get_script, load_config
 from src.utils.utils_sub_config import get_script_name, resolve_script_path
 from src.utils.utils_weekly import get_weekly_start_map
@@ -39,6 +40,7 @@ def app_snapshot() -> dict:
     assert "script_list" in config
     return {
         "default_icon_path": sys.executable,
+        "available_presets": available_presets(config["script_list"]),
         "scripts": [
             {**_script_summary(script), "script_data": dict(script)}
             for script in config["script_list"]

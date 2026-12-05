@@ -41,6 +41,27 @@ class ScriptServiceTestBase(unittest.TestCase):
         self.service = AppService()
         self._seed(self.edit())
 
+    def test_quick_add_uses_defaults_and_excludes_existing_scripts(self):
+        available = self.service.app_snapshot()["available_presets"]
+        self.assertNotIn("BetterGI", {item["script_name"] for item in available})
+        self.assertIn("ok-ap", {item["script_name"] for item in available})
+
+        result = self.service.add_script(preset="ok-ap")
+        self.assertEqual(result, {"script_name": "ok-ap", "display_name": "蓝色星原"})
+        entry = utils_config.load_config()["script_list"][-1]
+        self.assertEqual(entry["script_path"], "installed/ok-ap/ok-ap.exe")
+        self.assertEqual(entry["script_arguments"], "-t 1 -e")
+        self.assertNotIn(
+            "ok-ap",
+            {
+                item["script_name"]
+                for item in self.service.app_snapshot()["available_presets"]
+            },
+        )
+        for preset in ("ok-ap", "unknown"):
+            with self.assertRaises(InvalidScript):
+                self.service.add_script(preset=preset)
+
     @staticmethod
     def edit(**patch_fields):
         return ScriptEdit(

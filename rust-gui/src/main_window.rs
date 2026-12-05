@@ -68,6 +68,7 @@ pub struct App {
     settings: Settings,
     backend: Option<Backend>,
     scripts: Vec<Script>,
+    available_presets: Vec<onedragon_rust_gui::model::ScriptPreset>,
     selected: Option<String>,
     view: Option<ScriptView>,
     request_pending: bool,
@@ -127,6 +128,7 @@ impl App {
             settings,
             backend: None,
             scripts: Vec::new(),
+            available_presets: Vec::new(),
             selected: None,
             view: None,
             request_pending: false,
@@ -413,6 +415,7 @@ impl App {
                     let previous = self.selected.clone();
                     self.ui.refresh_icons(snapshot.default_icon_path);
                     self.scripts = snapshot.scripts;
+                    self.available_presets = snapshot.available_presets;
                     self.ui.reconcile_scripts(&self.scripts);
                     if let Some(editor) = &self.editor
                         && editor.needs_reload
@@ -849,7 +852,8 @@ impl eframe::App for App {
                 Action::Diagnostics => self.ui.diagnostics_open = !self.ui.diagnostics_open,
                 Action::AddScript => {
                     self.ui.close_menu();
-                    self.list_dialog = Some(ListDialog::add());
+                    self.list_dialog =
+                        Some(ListDialog::add().with_presets(self.available_presets.clone()));
                 }
                 Action::RemoveScript(name) => {
                     self.ui.close_menu();

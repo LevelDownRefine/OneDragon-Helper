@@ -380,14 +380,32 @@ class TestFloatBar(unittest.TestCase):
         b.background.write_wallpapers.assert_called_once()
         b.background.apply_current.assert_called_once()
 
+    def test_local_add_requires_a_file_and_confirmation(self):
+        from gui.dialogs import _ScriptPresetDialog
+
+        dialog = _ScriptPresetDialog([])
+        with patch("gui.dialogs.pick_file", side_effect=["", "C:/scripts/new.py"]):
+            self.assertFalse(dialog.add_local.isEnabled())
+            dialog.browse.click()
+            self.assertFalse(dialog.add_local.isEnabled())
+            dialog.browse.click()
+            self.assertEqual(dialog.browse.text(), "new.py")
+            self.assertEqual(dialog.selection, {})
+            self.assertTrue(dialog.add_local.isEnabled())
+            dialog.add_local.click()
+        self.assertEqual(dialog.selection, {"file_path": "C:/scripts/new.py"})
+
     def test_add_script_emits_game_added(self):
         b = make_bridge()
         spy = MagicMock()
         b.gameAdded.connect(spy)
         with (
             patch(
-                "PySide6.QtWidgets.QFileDialog.getOpenFileName",
-                return_value=("C:/scripts/new.py", ""),
+                "gui.dialogs.choose_script_to_add",
+                return_value={"file_path": "C:/scripts/new.py"},
+            ),
+            patch.object(
+                b.app_service, "app_snapshot", return_value={"available_presets": []}
             ),
             patch.object(
                 b.app_service,

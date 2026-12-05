@@ -218,6 +218,7 @@ fn test_app(command: Command, root: &std::path::Path, python: PathBuf) -> App {
         },
         backend: Some(Backend::start(command, || {})),
         scripts: Vec::new(),
+        available_presets: Vec::new(),
         selected: Some("test".into()),
         view: None,
         request_pending: false,
