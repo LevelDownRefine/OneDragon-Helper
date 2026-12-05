@@ -27,6 +27,9 @@ class TaskServiceTests(unittest.TestCase):
             patch.object(task_service, "get_weekly_map") as weeklies,
         ):
             snapshot = AppService().app_snapshot()
+        presets = snapshot.pop("available_presets")
+        self.assertIn({"script_name": "ok-ap", "display_name": "蓝色星原"}, presets)
+        self.assertNotIn("BetterGI", {item["script_name"] for item in presets})
         self.assertEqual(
             snapshot,
             {
