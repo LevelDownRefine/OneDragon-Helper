@@ -150,8 +150,12 @@ class AppService:
         """CLI 首屏脚本列表。"""
         return task_service.app_snapshot()
 
-    def add_script(self, file_path: str) -> dict:
+    def add_script(self, file_path: str = "", preset: str = "") -> dict:
         """将脚本文件加入助手列表，不运行或复制文件。"""
+        if preset:
+            if file_path:
+                raise script_service.InvalidScript("请选择一种添加方式")
+            return script_service.add_preset(preset)
         return script_service.add(file_path)
 
     def remove_script(self, script_name: str) -> None:

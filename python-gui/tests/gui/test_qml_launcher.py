@@ -385,6 +385,9 @@ class TestFloatBar(unittest.TestCase):
         spy = MagicMock()
         b.gameAdded.connect(spy)
         with (
+            patch.object(
+                b.app_service, "app_snapshot", return_value={"available_presets": []}
+            ),
             patch(
                 "PySide6.QtWidgets.QFileDialog.getOpenFileName",
                 return_value=("C:/scripts/new.py", ""),

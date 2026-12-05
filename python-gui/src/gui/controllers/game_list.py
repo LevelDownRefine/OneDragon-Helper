@@ -346,8 +346,17 @@ class GameListController(QObject):
     @Slot()
     def addScript(self):
         """弹出文件选择框，选完追加脚本到 config.yml 并重建列表。"""
-        from gui.dialogs import SCRIPT_FILE_FILTER, pick_file
+        from gui.dialogs import SCRIPT_FILE_FILTER, choose_script_preset, pick_file
 
+        preset = choose_script_preset(
+            self._app_service.app_snapshot()["available_presets"]
+        )
+        if preset is None:
+            return
+        if preset:
+            _, message = self._add_script("", preset=preset)
+            self._toast(message)
+            return
         file_path = pick_file(None, "选择脚本文件", SCRIPT_FILE_FILTER)
         if not file_path:
             return
@@ -398,10 +407,14 @@ class GameListController(QObject):
             self._toast("\n".join([summary, *details]))
         return added > 0
 
-    def _add_script(self, file_path: str) -> tuple[str, str]:
+    def _add_script(self, file_path: str, *, preset: str = "") -> tuple[str, str]:
         """添加单个脚本并返回状态与提示，调用方统一展示结果。"""
         try:
-            result = self._app_service.add_script(file_path)
+            result = (
+                self._app_service.add_script(preset=preset)
+                if preset
+                else self._app_service.add_script(file_path)
+            )
         except InvalidScript as exc:
             logger.warning("读取脚本未完成：%s", file_path, exc_info=True)
             return "failed", f"无法添加 {os.path.basename(file_path)}：{exc}"

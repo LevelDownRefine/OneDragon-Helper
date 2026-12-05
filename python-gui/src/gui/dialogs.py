@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMenu,
@@ -320,6 +321,22 @@ def styled_msg_box(parent, icon, title, text):
     box.setTextFormat(Qt.PlainText)
     box.setStyleSheet(message_box_qss())
     return box
+
+
+def choose_script_preset(presets):
+    """返回快捷条目标识。空串表示选文件，None 表示取消。"""
+    if not presets:
+        return ""
+    labels = [item["display_name"] for item in presets]
+    file_label = "选择脚本文件…"
+    selected, accepted = QInputDialog.getItem(
+        None, "添加脚本", "选择内置脚本或本地文件", [*labels, file_label], 0, False
+    )
+    if not accepted:
+        return None
+    return (
+        "" if selected == file_label else presets[labels.index(selected)]["script_name"]
+    )
 
 
 def show_warning(parent, text: str) -> None:

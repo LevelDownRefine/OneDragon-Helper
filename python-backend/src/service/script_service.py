@@ -6,6 +6,7 @@
 import os
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from pathlib import PureWindowsPath
 
 from src.config.native_task_switch import native_task_switch_of
 from src.config.script_resources import is_cmd_launcher
@@ -16,6 +17,7 @@ from src.utils.utils_io import load_data
 from src.utils.utils_shortcut import read_shortcut
 from src.utils.utils_sub_config import (
     default_script_entry,
+    get_process_name,
     get_script_name,
     resolve_script_path,
 )
@@ -187,6 +189,36 @@ def _example_preset(file_path: str) -> dict:
     }
 
 
+def available_presets(scripts: list[dict]) -> list[dict]:
+    existing = {get_script_name(script).casefold() for script in scripts}
+    existing.update(
+        get_process_name(script["script_path"]).casefold() for script in scripts
+    )
+    return [
+        {"script_name": name, "display_name": item["display_name"]}
+        for item in example_scripts()
+        if (name := get_script_name(item)).casefold() not in existing
+    ]
+
+
+def add_preset(script_name: str) -> dict:
+    config = utils_config.load_config()
+    assert "script_list" in config
+    if not any(
+        item["script_name"] == script_name
+        for item in available_presets(config["script_list"])
+    ):
+        raise InvalidScript("该内置脚本已添加或不存在，请刷新列表")
+    entry = next(
+        deepcopy(item)
+        for item in example_scripts()
+        if get_script_name(item) == script_name
+    )
+    launcher = PureWindowsPath(entry["script_path"]).name
+    entry["script_path"] = f"installed/{script_name}/{launcher}"
+    return _save_new_script(config, entry, script_name)
+
+
 def add(file_path: str) -> dict:
     """登记脚本条目、创建每周默认参数并初始化，返回标识与展示名。"""
     if not isinstance(file_path, str) or not file_path.strip():
@@ -239,6 +271,11 @@ def add(file_path: str) -> dict:
         suffix += 1
     if script_name != base_id:
         entry["script_id"] = script_name
+    return _save_new_script(config, entry, script_name)
+
+
+def _save_new_script(config: dict, entry: dict, script_name: str) -> dict:
+    assert "script_list" in config
     config["script_list"].append(entry)
     utils_config.save_config(config)
     utils_weekly.ensure_weekly_entry(script_name)

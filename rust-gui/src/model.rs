@@ -12,6 +12,8 @@ pub struct Script {
 
 #[derive(Debug, Deserialize)]
 pub struct Snapshot {
+    #[serde(default)]
+    pub available_presets: Vec<ScriptPreset>,
     pub scripts: Vec<Script>,
     pub default_icon_path: Option<std::path::PathBuf>,
 }
@@ -127,3 +129,9 @@ pub fn start_label(day: Option<u8>) -> &'static str {
 #[cfg(test)]
 #[path = "../tests/model.rs"]
 mod tests;
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ScriptPreset {
+    pub script_name: String,
+    pub display_name: String,
+}
