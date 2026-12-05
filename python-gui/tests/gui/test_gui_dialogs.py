@@ -136,8 +136,11 @@ class TestNoLogSettings(unittest.TestCase):
 
         for supported in (True, False):
             dialog = self.dialog(download_available=supported)
+            self.assertNotIn(
+                "识别入口", [b.text() for b in dialog.findChildren(QPushButton)]
+            )
             buttons = [
-                b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
+                b for b in dialog.findChildren(QPushButton) if b.text() == "下载安装"
             ]
             self.assertEqual(len(buttons), int(supported))
             if supported:
@@ -157,6 +160,28 @@ class TestNoLogSettings(unittest.TestCase):
                 )
                 buttons[0].click()
                 self.assertEqual(requests, [True])
+
+    def test_release_page_requires_explicit_click(self):
+        dialog = self.dialog()
+        url = "https://github.com/example/demo/releases"
+        for confirm in (False, True):
+            with (
+                self.subTest(confirm=confirm),
+                patch("gui.dialogs.styled_msg_box") as message,
+                patch("gui.dialogs.webbrowser.open") as browser,
+            ):
+                box = message.return_value
+                open_page, cancel = object(), object()
+                box.addButton.side_effect = [open_page, cancel]
+                box.clickedButton.return_value = open_page if confirm else cancel
+                dialog.open_download(
+                    {"kind": "release_page", "value": url, "reason": "未找到安装包"}
+                )
+                box.setDefaultButton.assert_called_once_with(cancel)
+                if confirm:
+                    browser.assert_called_once_with(url)
+                else:
+                    browser.assert_not_called()
 
     def test_load_edit_and_emit_no_log_settings(self):
         dialog = self.dialog(no_log_timeout_seconds=300, no_log_max_retries=1)

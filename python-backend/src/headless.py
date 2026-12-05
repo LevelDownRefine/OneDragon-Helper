@@ -301,6 +301,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
     methods = {
         "app.snapshot": service.app_snapshot,
         "backup.start": service.start_backup,
+        "script.install.start": service.start_script_install,
         "restore.start": service.start_restore,
         "job.poll": service.poll_job,
         "job.cancel": service.cancel_job,
@@ -322,6 +323,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
         "run.prepare": api.prepare_run,
         "script.view": service.script_view,
         "script.target": service.resolve_script_target,
+        "script.find_entry": service.find_script_entry,
         "script.icon_path": service.game_icon_path,
         "wallpaper.current": service.wallpaper_view,
         "wallpaper.view": service.wallpaper_view,
@@ -350,6 +352,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
         "run.view",
         "script.view",
         "script.target",
+        "script.find_entry",
         "script.icon_path",
         "wallpaper.current",
         "wallpaper.view",
@@ -357,6 +360,7 @@ def rpc_methods(service, *, persistent=True) -> dict:
         "script.edit_view",
     }
     session_only = {
+        "script.install.start",
         "backup.start",
         "restore.start",
         "job.poll",

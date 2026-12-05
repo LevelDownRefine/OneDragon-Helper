@@ -23,10 +23,13 @@ from tests.gui.helpers import get_app
 class Transport(QObject):
     succeeded = Signal(int, object)
     failed = Signal(int, object)
+    closed = Signal()
 
     def __init__(self):
         super().__init__()
         self.usable = True
+        self.protect = Mock()
+        self.unprotect = Mock()
         self.requests = []
 
     def request(self, method, params):
@@ -273,57 +276,76 @@ class ControllerTests(TestCase):
         self.addCleanup(dialog.close)
         dialog.show()
         button = next(
-            b for b in dialog.findChildren(QPushButton) if b.text() == "下载脚本"
+            b for b in dialog.findChildren(QPushButton) if b.text() == "下载安装"
         )
         return dialog, button
 
-    def test_download_allows_one_pending_request_and_retries_after_each_reply(self):
-        _, button = self.open_download_editor()
-        target = {"kind": "url", "value": "https://example.com/A"}
-        with patch("gui.dialogs.webbrowser.open", return_value=True) as opened:
-            for success in (False, True, True):
-                before = len(self.transport.requests)
-                button.click()
-                button.click()
+    def test_found_entry_only_prefills_current_form(self):
+        dialog, _ = self.open_download_editor()
+        for changed in (False, True):
+            with self.subTest(changed=changed):
+                dialog.entryRequested.emit("D:/解压目录")
                 self.assertEqual(
-                    self.transport.requests[before:],
-                    [("script.target", {"script_name": "A", "target": "download"})],
+                    self.transport.requests[-1],
+                    (
+                        "script.find_entry",
+                        {"script_name": "A", "directory": "D:/解压目录"},
+                    ),
                 )
-                if success:
-                    self.transport.succeeded.emit(before + 1, target)
-                else:
-                    self.transport.failed.emit(before + 1, CliFailure("test", "failed"))
-                    self.assertEqual(self.messages[-1], "failed")
-            self.assertEqual(opened.call_count, 2)
-            opened.assert_called_with(target["value"])
+                request_id = len(self.transport.requests)
+                if changed:
+                    dialog.path_input.setText("D:/manual.exe")
+                self.transport.succeeded.emit(request_id, "D:/解压目录/A.exe")
+                self.assertEqual(
+                    dialog.path_input.text(),
+                    "D:/manual.exe" if changed else "D:/解压目录/A.exe",
+                )
+                self.assertEqual(len(self.transport.requests), request_id)
 
-    def test_closed_or_stale_editor_discards_both_download_replies(self):
-        for change in ("close", "switch_away_and_back", "reload"):
-            for success in (True, False):
-                with self.subTest(change=change, success=success):
-                    dialog, button = self.open_download_editor()
-                    button.click()
-                    request_id = len(self.transport.requests)
-                    if change == "close":
-                        dialog.reject()
-                    elif change == "switch_away_and_back":
-                        self.games.selectGame(1)
-                        self.games.selectGame(0)
-                    else:
-                        self.load("A", "B")
-                    with patch("gui.dialogs.webbrowser.open") as opened:
-                        if success:
-                            self.transport.succeeded.emit(
-                                request_id,
-                                {"kind": "url", "value": "https://example.com/A"},
-                            )
-                        else:
-                            self.transport.failed.emit(
-                                request_id, CliFailure("test", "stale")
-                            )
-                        opened.assert_not_called()
-                    self.assertNotIn("stale", self.messages)
-                    dialog.close()
+    def test_install_polls_and_prefills_without_saving(self):
+        from gui.cli_job import CliJob
+
+        dialog, button = self.open_download_editor()
+        before = len(self.transport.requests)
+        button.click()
+        button.click()
+        self.assertEqual(
+            self.transport.requests[before:],
+            [("script.install.start", {"script_name": "A"})],
+        )
+        self.transport.succeeded.emit(before + 1, {"id": "j"})
+        job = dialog.findChild(CliJob)
+        job._poll()
+        self.assertEqual(self.transport.requests[-1], ("job.poll", {"job_id": "j"}))
+        self.transport.succeeded.emit(
+            before + 2,
+            {
+                "id": "j",
+                "kind": "script.install",
+                "state": "succeeded",
+                "result": {
+                    "kind": "path",
+                    "tag": "v1.2",
+                    "value": "D:/installed/A.exe",
+                },
+            },
+        )
+        self.assertEqual(dialog.path_input.text(), "D:/installed/A.exe")
+        self.assertIn("v1.2", dialog.install_status.text())
+        self.assertEqual(len(self.transport.requests), before + 2)
+        self.assertTrue(button.isEnabled())
+        self.assertFalse(self.session.busy)
+
+    def test_failed_install_leaves_old_path_and_allows_retry(self):
+        dialog, button = self.open_download_editor()
+        dialog.path_input.setText("D:/old/A.exe")
+        button.click()
+        self.transport.failed.emit(
+            len(self.transport.requests), CliFailure("test", "安装失败")
+        )
+        self.assertEqual(self.messages[-1], "安装失败")
+        self.assertTrue(button.isEnabled())
+        self.assertEqual(dialog.path_input.text(), "D:/old/A.exe")
 
     def test_links_query_target_and_icon_stale_switch_does_not_open(self):
         self.load("A", "B")

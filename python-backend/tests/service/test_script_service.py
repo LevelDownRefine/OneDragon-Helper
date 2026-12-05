@@ -90,6 +90,71 @@ class ScriptServiceTestBase(unittest.TestCase):
 
 
 class TestScriptEdit(ScriptServiceTestBase):
+    def test_editor_prefills_only_a_unique_shortcut_without_writing(self):
+        entry = self.config.parent / "March7th Launcher.exe"
+        entry.touch()
+        script = {"script_id": "March7th-Launcher", "script_path": ""}
+        original = self.config.read_bytes()
+        with (
+            patch.object(self.service, "get_script", return_value=script),
+            patch.object(self.service, "weekly_inputs", return_value=[60] * 7),
+            patch.object(self.service, "get_script_switches", return_value=[]),
+            patch.object(self.service, "get_script_options", return_value=[]),
+            patch("src.service.script_entry._shortcut_targets") as scan,
+        ):
+            for path, candidates, expected in (
+                ("", [entry], str(entry)),
+                ("old/March7th Launcher.exe", [], "old/March7th Launcher.exe"),
+                ("", [entry, self.config.parent / "other" / entry.name], ""),
+                (str(entry), [], str(entry)),
+            ):
+                with self.subTest(path=path, candidates=candidates):
+                    script["script_path"] = path
+                    scan.reset_mock()
+                    scan.return_value = candidates
+                    view = self.service.script_edit_view("March7th-Launcher")
+                    self.assertEqual(view["script"]["script_path"], expected)
+                    self.assertEqual(script["script_path"], path)
+                    if path == str(entry):
+                        scan.assert_not_called()
+                    else:
+                        scan.assert_called_once_with(("March7th Launcher.exe",))
+        self.assertEqual(self.config.read_bytes(), original)
+
+    def test_discovered_cmd_keeps_weekly_settings_and_native_config(self):
+        edit = replace(
+            self.edit(script_path="D:/old/ok-ww.exe"),
+            script_name="ok-ww",
+            display_name="鸣潮",
+        )
+        self._seed(edit)
+        directory = self.config.parent
+        entry = directory / "ok-ww.cmd"
+        entry.touch()
+        self.assertEqual(
+            self.service.find_script_entry("ok-ww", str(directory)), str(entry)
+        )
+        self.assertEqual(
+            self.service.get_script("ok-ww")["script_path"], "D:/old/ok-ww.exe"
+        )
+        self.service.update_script(
+            replace(edit, config_patch={**edit.config_patch, "script_path": str(entry)})
+        )
+        saved = self.service.get_script("ok-ww")
+        self.assertEqual(saved["script_path"], str(entry))
+        self.assertEqual(saved["script_id"], "ok-ww")
+        self.assertEqual(
+            load_data(str(self.weekly), file_format="yaml")["weekly_start"],
+            {"ok-ww": {"周常": 3}},
+        )
+        with patch.object(
+            utils_config, "get_config_path", return_value=str(self.config)
+        ) as native_path:
+            self.assertEqual(
+                self.service.config_file_path("ok-ww"), (str(self.config), None)
+            )
+            native_path.assert_called_once_with("ok-ww")
+
     def test_no_log_settings_round_trip(self):
         for seconds, retries in ((300, 1), (0, 0)):
             with self.subTest(seconds=seconds, retries=retries):

@@ -5,6 +5,7 @@ scripts:
   ok-ap:
     download:
       repo: longer-sausage/ok-ap
+      exe_installer: nsis
       assets:
       - 'ok-ap-win32-China-setup-*.exe'
       - 'ok-ap-win32-Global-setup-*.exe'
@@ -19,6 +20,7 @@ scripts:
       bilibili: https://space.bilibili.com/3546569016085336
       github: https://github.com/longer-sausage/OK-AzurPromilia
   ok-ww:
+    cmd_launcher: ok-ww.cmd
     download:
       repo: ok-oldking/ok-wuthering-waves
       assets:
@@ -54,6 +56,7 @@ scripts:
   ok-ef:
     download:
       repo: AliceJump/ok-end-field
+      exe_installer: nsis
       assets:
       - 'ok-ef-win32-China-setup-*.exe'
       - 'ok-ef-win32-Global-setup-*.exe'

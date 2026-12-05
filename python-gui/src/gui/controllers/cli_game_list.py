@@ -232,34 +232,64 @@ class CliGameListController(GameListController):
                 self._session.call("script.edit_save", asdict(edit), saved, rejected)
 
             if view.get("download_available", False):
-                download_pending = False
+                from gui.cli_job import CliJob
 
-                def finish_download():
-                    nonlocal download_pending
-                    download_pending = False
-                    return dialog.isVisible() and is_current()
+                job = CliJob(self._session, dialog)
 
                 def downloaded(target):
-                    if finish_download():
+                    dialog.set_pending(False)
+                    if dialog.isVisible() and is_current():
                         dialog.open_download(target)
 
-                def download_failed(failure):
-                    if finish_download():
+                def install_failed(failure):
+                    dialog.set_pending(False)
+                    dialog.install_status.hide()
+                    if dialog.isVisible() and is_current():
                         self._toast(failure.message)
 
                 def download():
-                    nonlocal download_pending
-                    if download_pending or not is_current():
-                        return
-                    download_pending = True
+                    if not job.active and is_current():
+                        dialog.install_progress()
+                        job.start("script.install.start", {"script_name": name})
+
+                job.progress.connect(dialog.install_progress)
+                job.succeeded.connect(downloaded)
+                job.failed.connect(install_failed)
+                dialog.downloadRequested.connect(download)
+                search_generation = 0
+
+                def find_entry(directory):
+                    nonlocal search_generation
+                    search_generation += 1
+                    generation = search_generation
+                    original = dialog.path_input.text()
+
+                    def current_search():
+                        return (
+                            dialog.isVisible()
+                            and is_current()
+                            and generation == search_generation
+                            and dialog.path_input.text() == original
+                        )
+
+                    def found(path):
+                        if current_search():
+                            if not isinstance(path, str) or not path:
+                                raise ValueError("脚本入口响应无效")
+                            dialog.path_input.setText(path)
+
+                    def search_failed(failure):
+                        if current_search():
+                            show_warning(dialog, failure.message)
+
                     self._session.call(
-                        "script.target",
-                        {"script_name": name, "target": "download"},
-                        downloaded,
-                        download_failed,
+                        "script.find_entry",
+                        {"script_name": name, "directory": directory},
+                        found,
+                        search_failed,
                     )
 
-                dialog.downloadRequested.connect(download)
+                dialog.entryRequested.connect(find_entry)
             dialog.saveRequested.connect(save)
             dialog.exec()
 

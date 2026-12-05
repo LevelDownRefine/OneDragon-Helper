@@ -409,11 +409,20 @@ impl App {
                         self.request("app.snapshot", json!({}));
                     }
                 }
-                EditAction::Download(name) => {
+                EditAction::FindEntry { name, directory } => {
                     self.request(
-                        "script.target",
-                        json!({"script_name": name, "target": "download"}),
+                        "script.find_entry",
+                        json!({"script_name": name, "directory": directory}),
                     );
+                }
+                EditAction::Download(name) => {
+                    self.request("script.install.start", json!({"script_name": name}));
+                }
+                EditAction::OpenReleasePage(value) => {
+                    let ctx = self.ctx.clone();
+                    self.open_job = Some(OpenJob::start(Target::Url { value }, move || {
+                        ctx.request_repaint()
+                    }));
                 }
                 EditAction::Reload => {
                     self.open_editor_after_snapshot = true;

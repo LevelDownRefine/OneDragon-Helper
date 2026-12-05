@@ -200,6 +200,7 @@ impl App {
                     | "wallpaper.current"
                     | "wallpaper.view"
                     | "script.edit_view"
+                    | "script.find_entry"
                     | "script.launch_target"
                     | "run.view"
                     | "settings.view"
@@ -283,6 +284,22 @@ impl App {
             self.receive_wallpaper(&reply.method, reply.result);
             return;
         }
+        if reply.method == "script.install.start"
+            || (reply.method == "job.poll"
+                && self.editor.as_ref().is_some_and(ScriptEditor::installing))
+        {
+            let applied = reply.result.and_then(|value| {
+                self.editor
+                    .as_mut()
+                    .ok_or_else(|| Failure::transport("安装窗口已关闭"))?
+                    .receive_install(&reply.method, value)
+                    .map_err(Failure::transport)
+            });
+            if let Err(failure) = applied {
+                self.fail(failure);
+            }
+            return;
+        }
         if reply.method.starts_with("update.")
             || (self.update_dialog.is_some()
                 && matches!(reply.method.as_str(), "job.poll" | "job.cancel"))
@@ -364,7 +381,7 @@ impl App {
                 }
                 if matches!(
                     reply.method.as_str(),
-                    "script.edit_view" | "script.edit_save"
+                    "script.edit_view" | "script.edit_save" | "script.find_entry"
                 ) {
                     let needs_reload =
                         failure.refresh_required || failure.code == "transport_failed";
@@ -471,8 +488,23 @@ impl App {
             "run.view" | "script.launch_target" | "run.prepare" | "run.saved"
         ) {
             self.receive_launch(&reply.method, result);
+        } else if reply.method == "script.find_entry" {
+            match result.as_str().filter(|path| !path.is_empty()) {
+                Some(path) => {
+                    if let Some(editor) = self.editor.as_mut() {
+                        editor.set_entry(path.to_owned());
+                    }
+                    self.status = "已识别入口，保存后生效".into();
+                }
+                None => self.fail(Failure::transport("脚本入口响应无效")),
+            }
         } else if reply.method == "script.target" {
             match serde_json::from_value::<Target>(result) {
+                Ok(Target::ReleasePage { reason, value }) => {
+                    if let Some(editor) = self.editor.as_mut() {
+                        editor.offer_release_page(reason, value);
+                    }
+                }
                 Ok(Target::Unavailable { reason }) => {
                     self.ui.toast(reason);
                     self.status = "资源不可用".into();
@@ -625,9 +657,11 @@ impl App {
     }
 
     fn background_task_active(&self) -> bool {
-        self.backup_dialog
-            .as_ref()
-            .is_some_and(BackupDialog::active)
+        self.editor.as_ref().is_some_and(ScriptEditor::installing)
+            || self
+                .backup_dialog
+                .as_ref()
+                .is_some_and(BackupDialog::active)
             || self.drop_dialog.as_ref().is_some_and(DropDialog::active)
             || self
                 .update_dialog
@@ -703,6 +737,11 @@ impl eframe::App for App {
         }
         if !self.request_pending
             && let Some(request) = self.backup_dialog.as_mut().and_then(BackupDialog::poll)
+        {
+            self.request(&request.method, request.params);
+        }
+        if !self.request_pending
+            && let Some(request) = self.editor.as_mut().and_then(ScriptEditor::poll_install)
         {
             self.request(&request.method, request.params);
         }

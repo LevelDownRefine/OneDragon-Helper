@@ -1,9 +1,10 @@
-use crate::dialogs::file_picker::FilePicker;
+use crate::dialogs::file_picker::{FileKind, FilePicker};
 use crate::theme;
 use eframe::egui;
 use onedragon_rust_gui::{backend::Request, model::Script};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::time::{Duration, Instant};
 
 fn enabled() -> bool {
     true
@@ -252,7 +253,9 @@ fn no_log_input(
 }
 
 pub enum EditAction {
+    OpenReleasePage(String),
     Download(String),
+    FindEntry { name: String, directory: String },
     Save(Request),
     Cancel,
     Reload,
@@ -264,6 +267,10 @@ pub struct ScriptEditor {
     error: Option<String>,
     pub needs_reload: bool,
     picker: Option<FilePicker>,
+    release_page: Option<String>,
+    install_job: Option<(String, Instant)>,
+    starting_install: bool,
+    install_status: String,
     original_options: serde_json::Map<String, Value>,
 }
 
@@ -281,18 +288,124 @@ impl ScriptEditor {
             error: None,
             needs_reload: false,
             picker: None,
+            release_page: None,
+            install_job: None,
+            starting_install: false,
+            install_status: String::new(),
             original_options,
         }
     }
 
     pub fn failure(&mut self, message: String, needs_reload: bool) {
+        self.install_job = None;
+        self.starting_install = false;
+        self.install_status.clear();
         self.error = Some(message);
         self.needs_reload = needs_reload;
+    }
+
+    pub fn offer_release_page(&mut self, reason: String, url: String) {
+        self.error = Some(reason);
+        self.release_page = Some(url);
+    }
+
+    pub fn installing(&self) -> bool {
+        self.starting_install || self.install_job.is_some()
+    }
+
+    pub fn poll_install(&mut self) -> Option<Request> {
+        let (id, next) = self.install_job.as_mut()?;
+        if Instant::now() < *next {
+            return None;
+        }
+        *next = Instant::now() + Duration::from_millis(400);
+        Some(Request {
+            method: "job.poll".into(),
+            params: json!({"job_id": id}),
+        })
+    }
+
+    pub fn receive_install(&mut self, method: &str, reply: Value) -> Result<(), String> {
+        let id = reply["id"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or("安装任务缺少编号")?;
+        if method == "script.install.start" {
+            self.starting_install = false;
+            self.install_job = Some((id.into(), Instant::now()));
+            return Ok(());
+        }
+        if !self
+            .install_job
+            .as_ref()
+            .is_some_and(|(expected, _)| expected == id)
+            || reply["kind"] != "script.install"
+        {
+            return Err("安装任务响应不匹配".into());
+        }
+        if reply["state"] == "running" {
+            if let (Some(received), Some(total)) = (
+                reply["progress"]["received"].as_u64(),
+                reply["progress"]["total"].as_u64(),
+            ) && total > 0
+            {
+                self.install_status = if received < total {
+                    format!(
+                        "正在下载 {}%（{:.1} / {:.1} MiB）",
+                        received.saturating_mul(100) / total,
+                        received as f64 / 1_048_576.0,
+                        total as f64 / 1_048_576.0,
+                    )
+                } else {
+                    "正在校验并安装…".into()
+                };
+            }
+            return Ok(());
+        }
+        self.install_job = None;
+        self.install_status.clear();
+        if reply["state"] == "failed" {
+            self.error = Some(reply["error"].as_str().ok_or("安装失败信息缺失")?.into());
+            return Ok(());
+        }
+        if reply["state"] != "succeeded" {
+            return Err("安装任务状态无效".into());
+        }
+        let target = &reply["result"];
+        match target["kind"].as_str() {
+            Some("path") => {
+                self.set_entry(
+                    target["value"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .ok_or("安装路径无效")?
+                        .into(),
+                );
+                self.install_status = match target["tag"].as_str() {
+                    Some(tag) if !tag.is_empty() => format!("已安装 {tag}，保存后使用此路径"),
+                    _ => "已安装，保存后使用此路径".into(),
+                };
+            }
+            Some("release_page") => self.offer_release_page(
+                target["reason"].as_str().ok_or("缺少失败原因")?.into(),
+                target["value"].as_str().ok_or("缺少发布页")?.into(),
+            ),
+            Some("unavailable") => {
+                self.error = Some(target["reason"].as_str().ok_or("缺少失败原因")?.into())
+            }
+            _ => return Err("安装结果无效".into()),
+        }
+        Ok(())
     }
 
     pub fn matches_saved(&self, script: &Script) -> bool {
         script.display_name == self.data.script.display_name.trim()
             && script.script_path == self.data.script.script_path.trim()
+    }
+
+    pub fn set_entry(&mut self, path: String) {
+        self.data.script.script_path = path;
+        self.error = None;
     }
 
     fn request(&self) -> Result<Request, String> {
@@ -374,15 +487,25 @@ impl ScriptEditor {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, blocked: bool) -> Option<EditAction> {
-        if let Some(result) = self.picker.as_ref().and_then(FilePicker::poll) {
+        if let Some((kind, result)) = self
+            .picker
+            .as_ref()
+            .and_then(|picker| picker.poll().map(|result| (picker.kind, result)))
+        {
             self.picker = None;
             match result {
-                Ok(Some(path)) => self.data.script.script_path = path,
+                Ok(Some(directory)) if matches!(kind, FileKind::Directory) => {
+                    return Some(EditAction::FindEntry {
+                        name: self.data.script_name.clone(),
+                        directory,
+                    });
+                }
+                Ok(Some(path)) => self.set_entry(path),
                 Ok(None) => {}
                 Err(error) => self.error = Some(error),
             }
         }
-        let blocked = blocked || self.picker.is_some();
+        let blocked = blocked || self.picker.is_some() || self.installing();
         let mut action = None;
         let close = crate::dialogs::common::Dialog::new(
             "script-editor",
@@ -400,6 +523,16 @@ impl ScriptEditor {
                 self.needs_reload
                     .then_some("配置可能已部分保存，请刷新后核对；不会自动重试保存。"),
             );
+            if !self.install_status.is_empty() {
+                ui.label(&self.install_status);
+            }
+            if let Some(url) = &self.release_page
+                && ui
+                    .add_enabled(!blocked, egui::Link::new("打开官方发布页"))
+                    .clicked()
+            {
+                action = Some(EditAction::OpenReleasePage(url.clone()));
+            }
             crate::dialogs::common::dialog_footer(ui, |ui| {
                 if ui
                     .add_enabled(
@@ -426,10 +559,14 @@ impl ScriptEditor {
                     && ui
                         .add_enabled(
                             !blocked && !self.needs_reload,
-                            crate::dialogs::common::secondary_button("下载脚本"),
+                            crate::dialogs::common::secondary_button("下载安装"),
                         )
                         .clicked()
                 {
+                    self.release_page = None;
+                    self.install_status = "正在获取安装包…".into();
+                    self.starting_install = true;
+                    self.error = None;
                     action = Some(EditAction::Download(self.data.script_name.clone()));
                 }
                 if blocked {
@@ -459,11 +596,22 @@ impl ScriptEditor {
                 ui.add(crate::dialogs::common::text_input(&mut fields.display_name));
                 ui.end_row();
                 ui.label("脚本路径");
-                if crate::dialogs::common::path_input(ui, &mut fields.script_path).1 {
-                    self.picker = Some(FilePicker::start(
-                        ui.ctx().clone(),
-                        crate::dialogs::file_picker::FileKind::Script,
-                    ));
+                if self.data.download_available {
+                    crate::dialogs::common::path_input_with(ui, &mut fields.script_path, |ui| {
+                        ui.menu_button("浏览…", |ui| {
+                            for (label, kind) in [
+                                ("选择启动文件", FileKind::Script),
+                                ("选择安装目录", FileKind::Directory),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    self.picker = Some(FilePicker::start(ui.ctx().clone(), kind));
+                                    ui.close();
+                                }
+                            }
+                        });
+                    });
+                } else if crate::dialogs::common::path_input(ui, &mut fields.script_path).1 {
+                    self.picker = Some(FilePicker::start(ui.ctx().clone(), FileKind::Script));
                 }
                 ui.end_row();
                 ui.label("脚本类型");

@@ -8,6 +8,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 
 from src.config.native_task_switch import native_task_switch_of
+from src.config.script_resources import is_cmd_launcher
 from src.config.set_config import invalidate_config
 from src.config.task.task_options import task_options_of
 from src.utils import get_root_dir, safe_path_join, utils_config, utils_weekly
@@ -120,6 +121,8 @@ def validate_edit(edit: ScriptEdit, *, scripts: list[dict] | None = None) -> Scr
             {},
         )
         candidate = {**current, **candidate}
+    if is_cmd_launcher(edit.script_name, patch["script_path"]):
+        candidate["script_id"] = edit.script_name
     new_script_name = get_script_name(candidate)
     if not isinstance(edit.task_options, dict):
         raise InvalidScript("任务选项格式无效")
@@ -159,16 +162,20 @@ _EXAMPLE_FIELDS = (
 )
 
 
-def _example_preset(file_path: str) -> dict:
-    if not file_path.lower().endswith(".exe"):
-        return {}
+def example_scripts() -> list[dict]:
     path = safe_path_join(get_root_dir(), "config", "config.example.yml")
     data = load_data(path, file_format="yaml", cached=True)
     assert isinstance(data, dict) and "script_list" in data
+    return data["script_list"]
+
+
+def _example_preset(file_path: str) -> dict:
+    if not file_path.lower().endswith(".exe"):
+        return {}
     target = os.path.basename(file_path).casefold()
     matches = [
         item
-        for item in data["script_list"]
+        for item in example_scripts()
         if item["script_path"].replace("\\", "/").rsplit("/", 1)[-1].casefold()
         == target
     ]
@@ -280,6 +287,8 @@ def update(edit: ScriptEdit) -> str:
         raise InvalidScript(str(exc)) from exc
 
     target.update(edit.config_patch)
+    if is_cmd_launcher(edit.script_name, target["script_path"]):
+        target["script_id"] = edit.script_name
     target["display_name"] = edit.display_name
     new_script_name = get_script_name(target)
     utils_config.save_config(config)

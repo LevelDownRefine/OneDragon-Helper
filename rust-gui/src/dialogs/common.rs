@@ -179,15 +179,22 @@ pub fn form_grid(ui: &mut egui::Ui, id: &str, contents: impl FnOnce(&mut egui::U
 }
 
 pub fn path_input(ui: &mut egui::Ui, path: &mut String) -> (bool, bool) {
+    path_input_with(ui, path, |ui| {
+        ui.add_sized([76.0, 32.0], egui::Button::new("浏览…"))
+            .clicked()
+    })
+}
+
+pub fn path_input_with<T>(
+    ui: &mut egui::Ui,
+    path: &mut String,
+    browse: impl FnOnce(&mut egui::Ui) -> T,
+) -> (bool, T) {
     ui.horizontal(|ui| {
         let changed = ui
             .add(text_input(path).desired_width((ui.available_width() - 86.0).max(80.0)))
             .changed();
-        (
-            changed,
-            ui.add_sized([76.0, 32.0], egui::Button::new("浏览…"))
-                .clicked(),
-        )
+        (changed, browse(ui))
     })
     .inner
 }

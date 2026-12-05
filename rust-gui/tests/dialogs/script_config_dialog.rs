@@ -19,7 +19,7 @@ fn download_button_requests_the_selected_script() {
         frame(&ctx, SIZE, vec![], |ctx| editor.show(ctx, false));
     }
     let (_, output) = frame(&ctx, SIZE, vec![], |ctx| editor.show(ctx, false));
-    let pos = text_rect(&output, "下载脚本").center();
+    let pos = text_rect(&output, "下载安装").center();
     let cancel = text_rect(&output, "取消").center();
     let save = text_rect(&output, "保存").center();
     assert!(pos.x < cancel.x && cancel.x < save.x);
@@ -27,6 +27,36 @@ fn download_button_requests_the_selected_script() {
     frame(&ctx, SIZE, click(pos, true), |ctx| editor.show(ctx, false));
     let (action, _) = frame(&ctx, SIZE, click(pos, false), |ctx| editor.show(ctx, false));
     assert!(matches!(action, Some(EditAction::Download(name)) if name == "demo"));
+}
+
+#[test]
+fn install_polls_and_prefills_only_after_success() {
+    let mut editor = editor();
+    editor
+        .receive_install("script.install.start", json!({"id":"j"}))
+        .unwrap();
+    assert_eq!(editor.poll_install().unwrap().params["job_id"], "j");
+    editor.receive_install("job.poll", json!({"id":"j","kind":"script.install","state":"running","progress":{"received":4194304,"total":10485760}})).unwrap();
+    assert_eq!(editor.install_status, "正在下载 40%（4.0 / 10.0 MiB）");
+    assert!(editor.installing());
+    assert_eq!(editor.data.script.script_path, "demo.exe");
+    editor.receive_install("job.poll",json!({"id":"j","kind":"script.install","state":"succeeded","result":{"kind":"path","tag":"v1.2","value":"D:/installed/demo.exe"}})).unwrap();
+    assert!(editor.install_status.contains("v1.2"));
+    assert!(!editor.installing());
+    assert_eq!(
+        editor.request().unwrap().params["config_patch"]["script_path"],
+        "D:/installed/demo.exe"
+    );
+}
+
+#[test]
+fn detected_entry_is_applied_to_the_save_request() {
+    let mut editor = editor();
+    let before = editor.request().unwrap().params;
+    editor.set_entry("D:/解压目录/demo.exe".into());
+    let mut expected = before;
+    expected["config_patch"]["script_path"] = json!("D:/解压目录/demo.exe");
+    assert_eq!(editor.request().unwrap().params, expected);
 }
 
 #[test]

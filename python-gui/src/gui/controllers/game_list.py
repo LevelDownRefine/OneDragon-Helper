@@ -453,10 +453,13 @@ class GameListController(QObject):
 
         from gui.dialogs import SingleScriptConfigDialog
 
+        path = game["script_data"].get("script_path", "")
+        if self._app_service.script_download_available(game["script_name"]):
+            path = self._app_service.script_editor_path(game["script_name"], path)
         dialog = SingleScriptConfigDialog(
             game["script_name"],
             game["display_name"],
-            game["script_data"].get("script_path", ""),
+            path,
             None,
             app_service=self._app_service,
         )

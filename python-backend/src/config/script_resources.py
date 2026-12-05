@@ -16,11 +16,13 @@ class GamePath(TypedDict):
 
 
 class DownloadSource(TypedDict):
+    exe_installer: NotRequired[str]
     repo: str
     assets: list[str]
 
 
 class ScriptResources(TypedDict):
+    cmd_launcher: NotRequired[str]
     backup_paths: list[str]
     links: dict[str, str]
     game: NotRequired[GamePath]
@@ -67,10 +69,14 @@ def _validate_script(value: dict, name: str) -> None:
     _fields(
         value,
         {"backup_paths", "links"},
-        {"game", "background", "download"},
+        {"game", "background", "download", "cmd_launcher"},
         name,
     )
     assert "backup_paths" in value and "links" in value
+    if "cmd_launcher" in value:
+        launcher = value["cmd_launcher"]
+        _relative_path(launcher, f"{name}/cmd_launcher")
+        assert "/" not in launcher and launcher.casefold().endswith(".cmd")
     paths = value["backup_paths"]
     assert isinstance(paths, list) and paths, f"{name}/backup_paths 必须为非空列表"
     for path in paths:
@@ -90,7 +96,9 @@ def _validate_script(value: dict, name: str) -> None:
 
     if "download" in value:
         source = value["download"]
-        _fields(source, {"repo", "assets"}, set(), f"{name}/download")
+        _fields(source, {"repo", "assets"}, {"exe_installer"}, f"{name}/download")
+        if "exe_installer" in source:
+            assert source["exe_installer"] == "nsis", f"{name}/download 未知安装器"
         assert "repo" in source and "assets" in source
         assert isinstance(source["repo"], str) and re.fullmatch(
             r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", source["repo"]
@@ -133,3 +141,14 @@ def get_script_resources(script_name: str) -> ScriptResources | None:
         return None
     assert script_name in resources
     return resources[script_name]
+
+
+def is_cmd_launcher(script_name: str, path: str) -> bool:
+    if not path.casefold().endswith(".cmd"):
+        return False
+    resource = get_script_resources(script_name)
+    return bool(
+        resource
+        and "cmd_launcher" in resource
+        and resource["cmd_launcher"].casefold() == PureWindowsPath(path).name.casefold()
+    )

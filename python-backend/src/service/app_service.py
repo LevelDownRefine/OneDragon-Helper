@@ -19,6 +19,7 @@ Python GUI 直接调用本类；CLI 在传输边界转换数据，两者共用�
 """
 
 import logging
+import os
 from dataclasses import asdict
 
 import src.link as link
@@ -62,7 +63,7 @@ from src.utils.utils_runner import (
     collect_invalid_script_messages,
     run_chain_command,
 )
-from src.utils.utils_sub_config import get_script_name
+from src.utils.utils_sub_config import get_script_name, resolve_script_path
 from src.utils.utils_wallpaper import (
     load_wallpapers,
     save_video_preview,
@@ -110,6 +111,13 @@ class AppService:
 
     def start_backup(self) -> dict:
         return self.jobs.start("backup", self.create_backup)
+
+    def start_script_install(self, script_name: str) -> dict:
+        from src.service.script_install import install_script
+
+        return self.jobs.start(
+            "script.install", lambda: install_script(script_name, self.jobs.progress)
+        )
 
     def start_restore(self, zip_path: str, confirmed: bool) -> dict:
         if (
@@ -227,15 +235,60 @@ class AppService:
         resource = get_script_resources(script_name)
         return bool(resource and "download" in resource)
 
+    def find_script_entry(self, script_name: str, directory: str = "") -> str:
+        script = self.get_script(script_name)
+        if script is None:
+            raise InvalidScript("脚本已不存在，请刷新列表")
+        assert "script_path" in script
+        return self._find_entry_for_path(script_name, script["script_path"], directory)
+
+    @staticmethod
+    def _find_entry_for_path(script_name: str, path: str, directory: str) -> str:
+        from src.config.script_resources import get_script_resources
+        from src.service.script_entry import find_entry
+
+        resource = get_script_resources(script_name)
+        if not resource or "download" not in resource:
+            raise InvalidScript("该脚本不支持入口识别")
+        if not path:
+            path = next(
+                (
+                    item["script_path"]
+                    for item in script_service.example_scripts()
+                    if get_script_name(item) == script_name
+                ),
+                "",
+            )
+        return find_entry(path, directory, resource.get("cmd_launcher", ""))
+
+    def script_editor_path(self, script_name: str, path: str) -> str:
+        """保留有效路径，只有唯一的已安装候选才能回填到表单。"""
+        if path and os.path.isfile(resolve_script_path(path)):
+            return path
+        try:
+            return self._find_entry_for_path(script_name, path, "")
+        except InvalidScript as exc:
+            logging.getLogger(__name__).debug("未自动回填 %s：%s", script_name, exc)
+            return path
+
     def script_edit_view(self, script_name: str) -> dict:
         """读取脚本配置表单；不提交编辑或强制初始化。"""
         script = self.get_script(script_name)
         if script is None:
             raise InvalidScript("脚本已不存在，请刷新列表")
+        available = self.script_download_available(script_name)
+        if available:
+            assert "script_path" in script
+            script = {
+                **script,
+                "script_path": self.script_editor_path(
+                    script_name, script["script_path"]
+                ),
+            }
         return {
             "script_name": script_name,
             "script": script,
-            "download_available": self.script_download_available(script_name),
+            "download_available": available,
             "weekly_timeouts": self.weekly_inputs(script_name),
             "switches": self.get_script_switches(script_name),
             "task_options": self.get_script_options(script_name),
