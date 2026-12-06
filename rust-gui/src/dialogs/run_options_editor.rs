@@ -12,11 +12,25 @@ pub struct RunOptions {
     pub rerun_enabled: bool,
     #[serde(default)]
     pub rdp_enabled: bool,
+    #[serde(default = "default_rdp_width")]
+    pub rdp_width: u32,
+    #[serde(default = "default_rdp_height")]
+    pub rdp_height: u32,
+    #[serde(skip)]
+    rdp_custom: bool,
     pub notify_enabled: bool,
     pub email: String,
     pub smtp_host: String,
     pub smtp_port: String,
     pub auth_code: String,
+}
+
+fn default_rdp_width() -> u32 {
+    2560
+}
+
+fn default_rdp_height() -> u32 {
+    1440
 }
 
 impl RunOptions {
@@ -38,6 +52,50 @@ impl RunOptions {
             ui.checkbox(&mut self.rerun_enabled, "重跑失败脚本");
             ui.checkbox(&mut self.rdp_enabled, "在 RDP 会话中运行")
                 .on_hover_text("复用已登录会话，或打开本机远程桌面窗口");
+            ui.horizontal(|ui| {
+                ui.label("RDP 分辨率").on_hover_text("仅在新建连接时生效");
+                let presets = [
+                    (1280, 720),
+                    (1600, 900),
+                    (1920, 1080),
+                    (1920, 1200),
+                    (2560, 1440),
+                    (3840, 2160),
+                ];
+                let size = (self.rdp_width, self.rdp_height);
+                self.rdp_custom |= !presets.contains(&size);
+                let label = if self.rdp_custom {
+                    "自定义".to_owned()
+                } else {
+                    format!("{} × {}", size.0, size.1)
+                };
+                egui::ComboBox::from_id_salt("rdp-resolution")
+                    .selected_text(label)
+                    .show_ui(ui, |ui| {
+                        for (w, h) in presets {
+                            if ui
+                                .selectable_label(
+                                    !self.rdp_custom && size == (w, h),
+                                    format!("{w} × {h}"),
+                                )
+                                .clicked()
+                            {
+                                (self.rdp_width, self.rdp_height) = (w, h);
+                                self.rdp_custom = false;
+                            }
+                        }
+                        if ui.selectable_label(self.rdp_custom, "自定义").clicked() {
+                            self.rdp_custom = true;
+                        }
+                    });
+            });
+            if self.rdp_custom {
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut self.rdp_width).range(640..=4096));
+                    ui.label("×");
+                    ui.add(egui::DragValue::new(&mut self.rdp_height).range(480..=4096));
+                });
+            }
         });
         crate::dialogs::common::form_section(ui, "运行后", |ui| {
             ui.checkbox(&mut self.unmute_enabled, "开启声音");

@@ -11,6 +11,20 @@ fn editor() -> ScriptEditor {
 }
 
 #[test]
+fn rdp_launch_defaults_to_off_and_can_be_saved() {
+    let mut editor = editor();
+    assert_eq!(
+        editor.request().unwrap().params["config_patch"]["rdp_launch"],
+        false
+    );
+    editor.data.script.rdp_launch = true;
+    assert_eq!(
+        editor.request().unwrap().params["config_patch"]["rdp_launch"],
+        true
+    );
+}
+
+#[test]
 fn download_button_requests_the_selected_script() {
     let ctx = egui::Context::default();
     let mut editor = editor();

@@ -240,6 +240,26 @@ class LaunchTargetTests(unittest.TestCase):
 
 
 class LauncherTargetTests(unittest.TestCase):
+    def test_rdp_option_routes_both_launch_buttons_and_resolves_locally_in_worker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "demo.exe"
+            path.touch()
+            script = {"script_path": str(path), "rdp_launch": True}
+            with patch.object(link, "get_script", return_value=script):
+                for target in ("script", "game"):
+                    with self.subTest(target=target):
+                        routed = link.resolve_launch_target("demo", target)
+                        self.assertEqual(
+                            routed["args"][-3:],
+                            ["rdp-launch", "--script=demo", f"--target={target}"],
+                        )
+                self.assertEqual(
+                    link.resolve_launch_target("demo", "script", in_rdp=True),
+                    {"kind": "association", "path": str(path)},
+                )
+                game = link.resolve_launch_target("demo", "game", in_rdp=True)
+                self.assertIn("--launch-game=demo", game["args"])
+
     def test_all_game_commands_preserve_script_identity_and_arguments_through_cli(self):
         arguments = '--profile "中文 空格" --literal "a&b"'
         with (

@@ -9,6 +9,7 @@ divergent 的复选框实现。本控件只负责「展示 RunOptions + 收集 R
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
+    QComboBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -24,6 +25,7 @@ from gui.dialogs import (
     INPUT_FIXED_H,
     TEXT,
     check_box_qss,
+    combo_box_qss,
     line_edit_qss,
     make_font,
     spin_box_qss,
@@ -34,6 +36,14 @@ from src.service.schedule import RunOptions
 # 发送时的缺省主机/端口由 send_mail 自身兜底，此处仅影响弹窗展示。
 SMTP_HOST_DEFAULT = "smtp.qq.com"
 SMTP_PORT_DEFAULT = "465"
+RDP_PRESETS = (
+    (1280, 720),
+    (1600, 900),
+    (1920, 1080),
+    (1920, 1200),
+    (2560, 1440),
+    (3840, 2160),
+)
 
 
 class RunOptionsEditor(QWidget):
@@ -55,6 +65,13 @@ class RunOptionsEditor(QWidget):
         )
         layout.addWidget(self._make_running_group(options.rerun_enabled))
         self.rdp_cb.setChecked(options.rdp_enabled)
+        self.rdp_width.setValue(options.rdp_width)
+        self.rdp_height.setValue(options.rdp_height)
+        size = (options.rdp_width, options.rdp_height)
+        self.rdp_resolution.setCurrentIndex(
+            RDP_PRESETS.index(size) if size in RDP_PRESETS else len(RDP_PRESETS)
+        )
+        self._select_rdp_resolution()
         layout.addWidget(
             self._make_post_run_group(
                 options.unmute_enabled,
@@ -116,7 +133,47 @@ class RunOptionsEditor(QWidget):
         self.rdp_cb = self._make_checkbox("在 RDP 会话中运行")
         self.rdp_cb.setToolTip("复用已登录会话，或打开本机远程桌面窗口")
         col.addWidget(self.rdp_cb)
+        resolution = QHBoxLayout()
+        resolution.setSpacing(8)
+        resolution.addWidget(self._make_label("RDP 分辨率"))
+        self.rdp_resolution = QComboBox(self)
+        self.rdp_resolution.setFont(make_font(size=11))
+        self.rdp_resolution.setStyleSheet(combo_box_qss())
+        self.rdp_resolution.setFixedHeight(INPUT_FIXED_H)
+        self.rdp_resolution.setToolTip("仅在新建 RDP 连接时生效")
+        self.rdp_resolution.addItems(
+            [f"{width} × {height}" for width, height in RDP_PRESETS] + ["自定义"]
+        )
+        resolution.addWidget(self.rdp_resolution)
+        resolution.addStretch()
+        col.addLayout(resolution)
+        self.rdp_custom_row = QWidget(self)
+        custom = QHBoxLayout(self.rdp_custom_row)
+        custom.setContentsMargins(0, 0, 0, 0)
+        self.rdp_width = self._make_number_input(640, 4096)
+        self.rdp_height = self._make_number_input(480, 4096)
+        for spin, label in (
+            (self.rdp_width, "RDP 宽度"),
+            (self.rdp_height, "RDP 高度"),
+        ):
+            spin.setAccessibleName(label)
+            spin.setToolTip("仅在新建 RDP 连接时生效")
+        custom.addWidget(self.rdp_width)
+        custom.addWidget(self._make_label("×"))
+        custom.addWidget(self.rdp_height)
+        custom.addStretch()
+        col.addWidget(self.rdp_custom_row)
+        self.rdp_resolution.currentIndexChanged.connect(self._select_rdp_resolution)
         return box
+
+    def _select_rdp_resolution(self):
+        index = self.rdp_resolution.currentIndex()
+        custom = index == len(RDP_PRESETS)
+        self.rdp_custom_row.setVisible(custom)
+        if not custom:
+            width, height = RDP_PRESETS[index]
+            self.rdp_width.setValue(width)
+            self.rdp_height.setValue(height)
 
     def _make_post_run_group(
         self,
@@ -196,13 +253,27 @@ class RunOptionsEditor(QWidget):
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(8)
-        label = QLabel(label_text)
-        label.setFont(make_font(size=11))
+        label = self._make_label(label_text)
         label.setFixedWidth(56)
-        label.setStyleSheet(f"color: {TEXT}; background: transparent;")
         h.addWidget(label)
         h.addWidget(widget)
         return row
+
+    def _make_label(self, text: str) -> QLabel:
+        label = QLabel(text, self)
+        label.setFont(make_font(size=11))
+        label.setStyleSheet(f"color: {TEXT}; background: transparent;")
+        return label
+
+    def _make_number_input(self, minimum: int, maximum: int) -> QSpinBox:
+        spin = QSpinBox(self)
+        spin.setFont(make_font(size=11))
+        spin.setRange(minimum, maximum)
+        spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        spin.setFixedWidth(90)
+        spin.setFixedHeight(INPUT_FIXED_H)
+        spin.setStyleSheet(spin_box_qss())
+        return spin
 
     def _make_shutdown_row(self, enabled: bool, delay: int) -> QWidget:
         """运行后配置末行：运行后关机复选框 + 延迟秒数数字框（启用联动数字框禁用）。"""
@@ -215,20 +286,12 @@ class RunOptionsEditor(QWidget):
         self.shutdown_cb.setChecked(enabled)
         h.addWidget(self.shutdown_cb)
 
-        delay_label = QLabel("延迟秒数")
-        delay_label.setFont(make_font(size=11))
+        delay_label = self._make_label("延迟秒数")
         delay_label.setFixedWidth(56)
-        delay_label.setStyleSheet(f"color: {TEXT}; background: transparent;")
         h.addWidget(delay_label)
 
-        self.shutdown_delay_spin = QSpinBox(row)
-        self.shutdown_delay_spin.setFont(make_font(size=11))
-        self.shutdown_delay_spin.setRange(0, 86400)
+        self.shutdown_delay_spin = self._make_number_input(0, 86400)
         self.shutdown_delay_spin.setValue(delay if delay and delay > 0 else 0)
-        self.shutdown_delay_spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
-        self.shutdown_delay_spin.setFixedWidth(90)
-        self.shutdown_delay_spin.setFixedHeight(INPUT_FIXED_H)
-        self.shutdown_delay_spin.setStyleSheet(spin_box_qss())
         self.shutdown_delay_spin.setEnabled(enabled)
         self.shutdown_cb.toggled.connect(self.shutdown_delay_spin.setEnabled)
         h.addWidget(self.shutdown_delay_spin)
@@ -251,6 +314,8 @@ class RunOptionsEditor(QWidget):
             close_running_enabled=self.close_running_cb.isChecked(),
             rerun_enabled=self.rerun_cb.isChecked(),
             rdp_enabled=self.rdp_cb.isChecked(),
+            rdp_width=self.rdp_width.value(),
+            rdp_height=self.rdp_height.value(),
             notify_enabled=notify,
             email=self.email_edit.text().strip() if notify else "",
             auth_code=self.auth_edit.text().strip() if notify else "",

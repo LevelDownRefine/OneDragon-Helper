@@ -11,7 +11,7 @@ from dataclasses import asdict, replace
 # 在导入 PySide6 之前设置 offscreen 平台插件（CI 无显示器环境）
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QPushButton, QTimeEdit
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QTimeEdit
 
 from gui.dialogs import BG_INPUT, TEXT
 from gui.run_confirm_dialog import RunConfirmDialog
@@ -77,6 +77,7 @@ class TestRunConfirmDialog(unittest.TestCase):
         dlg.editor.rerun_cb.setChecked(False)
         self.assertFalse(dlg.editor.rdp_cb.isChecked())
         dlg.editor.rdp_cb.setChecked(True)
+        dlg.editor.rdp_resolution.setCurrentText("1600 × 900")
         dlg.editor.notify_cb.setChecked(True)
         dlg._on_accept()
         self.assertEqual(
@@ -89,6 +90,8 @@ class TestRunConfirmDialog(unittest.TestCase):
                 "close_running_enabled": True,
                 "rerun_enabled": False,
                 "rdp_enabled": True,
+                "rdp_width": 1600,
+                "rdp_height": 900,
                 "notify_enabled": True,
                 "email": "",
                 "auth_code": "",
@@ -164,6 +167,23 @@ class TestRunConfirmDialogTheme(unittest.TestCase):
         ):
             self.assertIn(TEXT, edit.styleSheet())
             self.assertIn(BG_INPUT, edit.styleSheet())
+
+    def test_rdp_resolution_reuses_shutdown_input_style(self):
+        dlg = RunConfirmDialog(0, _opts(), settings_only=True)
+        self.addCleanup(dlg.close)
+        editor = dlg.editor
+        self.assertEqual(editor.rdp_resolution.currentText(), "2560 × 1440")
+        editor.rdp_resolution.setCurrentText("自定义")
+        for spin, expected in ((editor.rdp_width, "2560"), (editor.rdp_height, "1440")):
+            self.assertEqual(spin.text(), expected)
+            self.assertEqual(
+                spin.buttonSymbols(), editor.shutdown_delay_spin.buttonSymbols()
+            )
+            self.assertEqual(spin.size(), editor.shutdown_delay_spin.size())
+            self.assertEqual(spin.styleSheet(), editor.shutdown_delay_spin.styleSheet())
+        for label in editor.findChildren(QLabel):
+            if label.text() in ("RDP 分辨率", "×"):
+                self.assertIn(TEXT, label.styleSheet())
 
 
 if __name__ == "__main__":

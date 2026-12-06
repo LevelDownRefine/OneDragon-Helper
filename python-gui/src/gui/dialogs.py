@@ -869,11 +869,15 @@ class SingleScriptConfigDialog(FormDialogBase):
         self.kill_script_cb = self._make_checkbox("结束后关闭脚本")
         self.kill_game_cb = self._make_checkbox("结束后关闭游戏")
         self.block_cb = self._make_checkbox("阻塞运行")
+        self.rdp_launch_cb = self._make_checkbox("在 RDP 会话中启动脚本和游戏")
         checkbox_row.addWidget(self.kill_script_cb)
         checkbox_row.addWidget(self.kill_game_cb)
         checkbox_row.addWidget(self.block_cb)
         checkbox_row.addStretch()
-        grid.addLayout(checkbox_row, 5, 1, 1, 2)
+        controls = QVBoxLayout()
+        controls.addLayout(checkbox_row)
+        controls.addWidget(self.rdp_launch_cb)
+        grid.addLayout(controls, 5, 1, 1, 2)
 
         # 行 6：游戏进程 + game_process_input（横跨 col 1-2）
         self.game_process_input = self._make_line_edit(
@@ -1145,6 +1149,7 @@ class SingleScriptConfigDialog(FormDialogBase):
             self.game_args_input.setText(script_data["game_arguments"])
         # 阻塞运行：缺字段视为 True（默认阻塞）
         self.block_cb.setChecked(script_data.get("block", True))
+        self.rdp_launch_cb.setChecked(script_data.get("rdp_launch", False) is True)
 
         # 旧配置缺字段时沿用 runner 默认值，不自动启用检测。
         self.no_log_timeout_input.setText(
@@ -1213,6 +1218,7 @@ class SingleScriptConfigDialog(FormDialogBase):
                 "game_path": self.game_path_input.text().strip(),
                 "game_arguments": self.game_args_input.text().strip(),
                 "block": self.block_cb.isChecked(),
+                "rdp_launch": self.rdp_launch_cb.isChecked(),
                 "no_log_timeout_seconds": int(self.no_log_timeout_input.text()),
                 "no_log_max_retries": int(self.no_log_retries_input.text()),
             },

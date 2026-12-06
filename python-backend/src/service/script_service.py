@@ -58,10 +58,12 @@ def validate_edit(edit: ScriptEdit, *, scripts: list[dict] | None = None) -> Scr
     if not isinstance(edit.display_name, str) or not edit.display_name.strip():
         raise InvalidScript("脚本名称不能为空")
     patch = edit.config_patch
-    if not isinstance(patch, dict) or set(patch) != set(
+    if not isinstance(patch, dict) or (set(patch) - {"rdp_launch"}) != set(
         _TEXT_FIELDS + _BOOL_FIELDS + _INT_FIELDS
     ):
         raise InvalidScript("脚本配置字段不完整或包含未知字段")
+    if "rdp_launch" in patch and type(patch["rdp_launch"]) is not bool:
+        raise InvalidScript("RDP 启动必须是开关")
     for key in _TEXT_FIELDS:
         assert key in patch
         if not isinstance(patch[key], str):

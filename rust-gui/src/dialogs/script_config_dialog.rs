@@ -33,6 +33,8 @@ pub struct Fields {
     kill_script_after_done: bool,
     #[serde(default)]
     kill_game_after_done: bool,
+    #[serde(default)]
+    rdp_launch: bool,
     #[serde(default = "enabled")]
     block: bool,
     #[serde(default)]
@@ -475,6 +477,7 @@ impl ScriptEditor {
                     "script_arguments": fields.script_arguments.trim(), "check_done": fields.check_done,
                     "kill_script_after_done": fields.kill_script_after_done,
                     "kill_game_after_done": fields.kill_game_after_done, "block": fields.block,
+                    "rdp_launch": fields.rdp_launch,
                     "game_process_name": fields.game_process_name.trim(), "game_path": fields.game_path.trim(),
                     "game_arguments": fields.game_arguments.trim(),
                     "no_log_timeout_seconds": fields.no_log_timeout_seconds,
@@ -698,6 +701,7 @@ impl ScriptEditor {
                 ui.checkbox(&mut fields.kill_game_after_done, "结束后关闭游戏");
             });
             ui.checkbox(&mut fields.block, "等待此脚本完成后再运行下一个");
+            ui.checkbox(&mut fields.rdp_launch, "在 RDP 会话中启动脚本和游戏");
             if fields.kill_game_after_done && fields.game_process_name.trim().is_empty() {
                 ui.colored_label(
                     theme::MUTED,
