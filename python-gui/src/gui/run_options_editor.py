@@ -119,19 +119,18 @@ class RunOptionsEditor(QWidget):
         self.rdp_cb.setToolTip("复用已登录会话，或打开本机远程桌面窗口")
         col.addWidget(self.rdp_cb)
         resolution = QHBoxLayout()
-        resolution.addWidget(QLabel("RDP 分辨率"))
-        self.rdp_width = QSpinBox(self)
-        self.rdp_height = QSpinBox(self)
-        for spin, minimum, label in (
-            (self.rdp_width, 640, "RDP 宽度"),
-            (self.rdp_height, 480, "RDP 高度"),
+        resolution.setSpacing(8)
+        resolution.addWidget(self._make_label("RDP 分辨率"))
+        self.rdp_width = self._make_number_input(640, 4096)
+        self.rdp_height = self._make_number_input(480, 4096)
+        for spin, label in (
+            (self.rdp_width, "RDP 宽度"),
+            (self.rdp_height, "RDP 高度"),
         ):
-            spin.setRange(minimum, 4096)
-            spin.setStyleSheet(spin_box_qss())
             spin.setAccessibleName(label)
             spin.setToolTip("仅在新建 RDP 连接时生效")
         resolution.addWidget(self.rdp_width)
-        resolution.addWidget(QLabel("×"))
+        resolution.addWidget(self._make_label("×"))
         resolution.addWidget(self.rdp_height)
         resolution.addStretch()
         col.addLayout(resolution)
@@ -215,13 +214,27 @@ class RunOptionsEditor(QWidget):
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(8)
-        label = QLabel(label_text)
-        label.setFont(make_font(size=11))
+        label = self._make_label(label_text)
         label.setFixedWidth(56)
-        label.setStyleSheet(f"color: {TEXT}; background: transparent;")
         h.addWidget(label)
         h.addWidget(widget)
         return row
+
+    def _make_label(self, text: str) -> QLabel:
+        label = QLabel(text, self)
+        label.setFont(make_font(size=11))
+        label.setStyleSheet(f"color: {TEXT}; background: transparent;")
+        return label
+
+    def _make_number_input(self, minimum: int, maximum: int) -> QSpinBox:
+        spin = QSpinBox(self)
+        spin.setFont(make_font(size=11))
+        spin.setRange(minimum, maximum)
+        spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        spin.setFixedWidth(90)
+        spin.setFixedHeight(INPUT_FIXED_H)
+        spin.setStyleSheet(spin_box_qss())
+        return spin
 
     def _make_shutdown_row(self, enabled: bool, delay: int) -> QWidget:
         """运行后配置末行：运行后关机复选框 + 延迟秒数数字框（启用联动数字框禁用）。"""
@@ -234,20 +247,12 @@ class RunOptionsEditor(QWidget):
         self.shutdown_cb.setChecked(enabled)
         h.addWidget(self.shutdown_cb)
 
-        delay_label = QLabel("延迟秒数")
-        delay_label.setFont(make_font(size=11))
+        delay_label = self._make_label("延迟秒数")
         delay_label.setFixedWidth(56)
-        delay_label.setStyleSheet(f"color: {TEXT}; background: transparent;")
         h.addWidget(delay_label)
 
-        self.shutdown_delay_spin = QSpinBox(row)
-        self.shutdown_delay_spin.setFont(make_font(size=11))
-        self.shutdown_delay_spin.setRange(0, 86400)
+        self.shutdown_delay_spin = self._make_number_input(0, 86400)
         self.shutdown_delay_spin.setValue(delay if delay and delay > 0 else 0)
-        self.shutdown_delay_spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
-        self.shutdown_delay_spin.setFixedWidth(90)
-        self.shutdown_delay_spin.setFixedHeight(INPUT_FIXED_H)
-        self.shutdown_delay_spin.setStyleSheet(spin_box_qss())
         self.shutdown_delay_spin.setEnabled(enabled)
         self.shutdown_cb.toggled.connect(self.shutdown_delay_spin.setEnabled)
         h.addWidget(self.shutdown_delay_spin)

@@ -11,7 +11,7 @@ from dataclasses import asdict, replace
 # 在导入 PySide6 之前设置 offscreen 平台插件（CI 无显示器环境）
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QPushButton, QTimeEdit
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QTimeEdit
 
 from gui.dialogs import BG_INPUT, TEXT
 from gui.run_confirm_dialog import RunConfirmDialog
@@ -168,6 +168,21 @@ class TestRunConfirmDialogTheme(unittest.TestCase):
         ):
             self.assertIn(TEXT, edit.styleSheet())
             self.assertIn(BG_INPUT, edit.styleSheet())
+
+    def test_rdp_resolution_reuses_shutdown_input_style(self):
+        dlg = RunConfirmDialog(0, _opts(), settings_only=True)
+        self.addCleanup(dlg.close)
+        editor = dlg.editor
+        for spin, expected in ((editor.rdp_width, "1920"), (editor.rdp_height, "1080")):
+            self.assertEqual(spin.text(), expected)
+            self.assertEqual(
+                spin.buttonSymbols(), editor.shutdown_delay_spin.buttonSymbols()
+            )
+            self.assertEqual(spin.size(), editor.shutdown_delay_spin.size())
+            self.assertEqual(spin.styleSheet(), editor.shutdown_delay_spin.styleSheet())
+        for label in editor.findChildren(QLabel):
+            if label.text() in ("RDP 分辨率", "×"):
+                self.assertIn(TEXT, label.styleSheet())
 
 
 if __name__ == "__main__":
