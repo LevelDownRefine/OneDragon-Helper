@@ -50,7 +50,12 @@ def _parse_run_options(values: dict, *, require_shutdown_ui: bool = True):
     from src.utils.utils_shutdown import shutdown_ui_supported
 
     if isinstance(values, dict):
-        values = {"rdp_enabled": False, "rdp_width": 1920, "rdp_height": 1080, **values}
+        values = {
+            "rdp_enabled": False,
+            "rdp_width": RunOptions.rdp_width,
+            "rdp_height": RunOptions.rdp_height,
+            **values,
+        }
     if not isinstance(values, dict) or set(values) != {
         field.name for field in fields(RunOptions)
     }:

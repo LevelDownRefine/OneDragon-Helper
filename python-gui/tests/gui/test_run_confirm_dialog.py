@@ -77,8 +77,7 @@ class TestRunConfirmDialog(unittest.TestCase):
         dlg.editor.rerun_cb.setChecked(False)
         self.assertFalse(dlg.editor.rdp_cb.isChecked())
         dlg.editor.rdp_cb.setChecked(True)
-        dlg.editor.rdp_width.setValue(1600)
-        dlg.editor.rdp_height.setValue(900)
+        dlg.editor.rdp_resolution.setCurrentText("1600 × 900")
         dlg.editor.notify_cb.setChecked(True)
         dlg._on_accept()
         self.assertEqual(
@@ -173,7 +172,9 @@ class TestRunConfirmDialogTheme(unittest.TestCase):
         dlg = RunConfirmDialog(0, _opts(), settings_only=True)
         self.addCleanup(dlg.close)
         editor = dlg.editor
-        for spin, expected in ((editor.rdp_width, "1920"), (editor.rdp_height, "1080")):
+        self.assertEqual(editor.rdp_resolution.currentText(), "2560 × 1440")
+        editor.rdp_resolution.setCurrentText("自定义")
+        for spin, expected in ((editor.rdp_width, "2560"), (editor.rdp_height, "1440")):
             self.assertEqual(spin.text(), expected)
             self.assertEqual(
                 spin.buttonSymbols(), editor.shutdown_delay_spin.buttonSymbols()

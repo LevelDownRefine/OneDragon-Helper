@@ -63,13 +63,17 @@ def _active_sessions():
     return sessions, win32ts.ProcessIdToSessionId(os.getpid())
 
 
-def connect_session(timeout: float = 120, *, resolution=(1920, 1080)) -> int:
+def connect_session(timeout: float = 120, *, resolution=None) -> int:
     """Reuse an active session or let mstsc use Windows-managed credentials."""
     if os.name != "nt":
         raise ValueError("RDP 运行仅支持 Windows")
     session_id = select_session(*_active_sessions())
     if session_id is not None:
         return session_id
+    if resolution is None:
+        from src.service.schedule import RunOptions
+
+        resolution = (RunOptions.rdp_width, RunOptions.rdp_height)
     from src.service.rdp_client import (
         confirm_credentials,
         local_credentials,

@@ -138,8 +138,8 @@ class RunOptions:
     close_running_enabled: bool = True
     rerun_enabled: bool = False
     rdp_enabled: bool = False
-    rdp_width: int = 1920
-    rdp_height: int = 1080
+    rdp_width: int = 2560
+    rdp_height: int = 1440
     notify_enabled: bool = False
     email: str = ""
     smtp_host: str = ""
@@ -180,8 +180,8 @@ def _parse_run_options(block: dict) -> RunOptions:
     rdp = block.get("rdp", {})
     if not isinstance(rdp, dict):
         rdp = {}
-    width = rdp.get("width", 1920)
-    height = rdp.get("height", 1080)
+    width = rdp.get("width", RunOptions.rdp_width)
+    height = rdp.get("height", RunOptions.rdp_height)
     return RunOptions(
         shutdown_enabled=isinstance(shutdown, dict)
         and shutdown.get("after_run", False) is True,
@@ -191,8 +191,12 @@ def _parse_run_options(block: dict) -> RunOptions:
         close_running_enabled=_block_enabled(block, "close_running", True),
         rerun_enabled=_block_enabled(block, "rerun", False),
         rdp_enabled=_block_enabled(block, "rdp", False),
-        rdp_width=width if type(width) is int and 640 <= width <= 4096 else 1920,
-        rdp_height=height if type(height) is int and 480 <= height <= 4096 else 1080,
+        rdp_width=width
+        if type(width) is int and 640 <= width <= 4096
+        else RunOptions.rdp_width,
+        rdp_height=height
+        if type(height) is int and 480 <= height <= 4096
+        else RunOptions.rdp_height,
         notify_enabled=_block_enabled(block, "notify", False),
         email=email,
         smtp_host=smtp_host,
