@@ -75,6 +75,8 @@ class TestRunConfirmDialog(unittest.TestCase):
         dlg.editor.mute_cb.setChecked(True)
         dlg.editor.unmute_cb.setChecked(True)
         dlg.editor.rerun_cb.setChecked(False)
+        self.assertFalse(dlg.editor.rdp_cb.isChecked())
+        dlg.editor.rdp_cb.setChecked(True)
         dlg.editor.notify_cb.setChecked(True)
         dlg._on_accept()
         self.assertEqual(
@@ -86,6 +88,7 @@ class TestRunConfirmDialog(unittest.TestCase):
                 "unmute_enabled": True,
                 "close_running_enabled": True,
                 "rerun_enabled": False,
+                "rdp_enabled": True,
                 "notify_enabled": True,
                 "email": "",
                 "auth_code": "",

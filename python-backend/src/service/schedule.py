@@ -137,6 +137,7 @@ class RunOptions:
     unmute_enabled: bool = False
     close_running_enabled: bool = True
     rerun_enabled: bool = False
+    rdp_enabled: bool = False
     notify_enabled: bool = False
     email: str = ""
     smtp_host: str = ""
@@ -182,6 +183,7 @@ def _parse_run_options(block: dict) -> RunOptions:
         unmute_enabled=_block_enabled(block, "unmute", False),
         close_running_enabled=_block_enabled(block, "close_running", True),
         rerun_enabled=_block_enabled(block, "rerun", False),
+        rdp_enabled=_block_enabled(block, "rdp", False),
         notify_enabled=_block_enabled(block, "notify", False),
         email=email,
         smtp_host=smtp_host,
@@ -226,6 +228,7 @@ def _dump_run_options(options: RunOptions, base_notify: dict | None = None) -> d
         "unmute": {"enabled": bool(options.unmute_enabled)},
         "close_running": {"enabled": bool(options.close_running_enabled)},
         "rerun": {"enabled": bool(options.rerun_enabled)},
+        "rdp": {"enabled": options.rdp_enabled},
         "notify": notify,
     }
 
