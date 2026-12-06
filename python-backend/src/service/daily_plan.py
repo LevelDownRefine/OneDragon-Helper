@@ -376,16 +376,21 @@ def read_daily_task_state() -> DailyTaskState:
         return DailyTaskState()
 
 
+def load_daily_plan_by_id(plan_id: str) -> DailyPlanOptions | None:
+    if plan_id == "default":
+        return load_daily_plan()
+    plans = _extra_plans(load_schedule())
+    if plan_id in plans:
+        return load_daily_plan({"daily_run": plans[plan_id]})
+    logger.warning("[daily] 计划不存在：%s", plan_id)
+    return None
+
+
 def run_daily_plan(plan_id: str = "default") -> None:
     """按计划运行所选脚本，使用该计划的运行选项。"""
-    if plan_id == "default":
-        plan = load_daily_plan()
-    else:
-        plans = _extra_plans(load_schedule())
-        if plan_id not in plans:
-            logger.warning("[daily] 计划不存在：%s", plan_id)
-            return
-        plan = load_daily_plan({"daily_run": plans[plan_id]})
+    plan = load_daily_plan_by_id(plan_id)
+    if plan is None:
+        return
     if not plan.enabled:
         logger.info("[daily] 每日计划已关闭，跳过此次触发")
         return

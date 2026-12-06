@@ -1618,10 +1618,15 @@ class HeadlessEntryTests(unittest.TestCase):
             "src.utils.utils_logger.install_crash_hooks",
             "src.config.generate_config.config_workflow",
             "src.service.app_service.AppService",
-            "src.headless._parse_run_options",
             "src.cli.build_parser",
         ):
             self.enterContext(patch(target))
+        self.enterContext(
+            patch("src.headless._parse_run_options", return_value=RunOptions())
+        )
+        self.enterContext(
+            patch("src.service.daily_plan.load_daily_plan_by_id", return_value=None)
+        )
         self.enterContext(patch("src.cli.run_cli", return_value=0))
         self.enterContext(patch("src.headless._call", return_value=0))
         self.enterContext(patch("sys.stdin", new=io.StringIO("{}")))

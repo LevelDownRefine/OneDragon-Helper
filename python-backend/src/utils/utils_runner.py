@@ -191,10 +191,12 @@ def _find_processes(targets: Sequence[ProcessTarget]) -> list[psutil.Process]:
     """按匹配条件找出所有进程（排除本进程及其祖先）；无匹配返回空列表。"""
     if not targets:
         return []
+    from src.service.rdp_session import process_in_scope
+
     excluded = _self_and_ancestor_pids()
     found: dict[int, psutil.Process] = {}
     for proc in psutil.process_iter(["pid", "create_time"]):
-        if proc.pid in excluded or proc.pid in found:
+        if proc.pid in excluded or proc.pid in found or not process_in_scope(proc.pid):
             continue
         name = _safe_name(proc)
         # cmdline 惰性且至多一次：name 型条件已命中就无需再取（它比 name() 贵约千倍）。
@@ -215,10 +217,12 @@ def _build_child_map() -> dict[int, list[psutil.Process]]:
     命中 k 个进程即 k 遍。``ppid`` 与 ``name()`` 同级属廉价属性，实测整表约 0.02s
     （真正的开销是 ``cmdline()``，约 5.9ms/进程）。
     """
+    from src.service.rdp_session import process_in_scope
+
     kids: dict[int, list[psutil.Process]] = {}
     for proc in psutil.process_iter(["pid", "ppid", "create_time"]):
         ppid = proc.info.get("ppid")
-        if ppid is not None:
+        if ppid is not None and process_in_scope(proc.pid):
             kids.setdefault(ppid, []).append(proc)
     return kids
 

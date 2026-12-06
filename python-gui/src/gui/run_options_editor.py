@@ -54,6 +54,7 @@ class RunOptionsEditor(QWidget):
             )
         )
         layout.addWidget(self._make_running_group(options.rerun_enabled))
+        self.rdp_cb.setChecked(options.rdp_enabled)
         layout.addWidget(
             self._make_post_run_group(
                 options.unmute_enabled,
@@ -112,6 +113,9 @@ class RunOptionsEditor(QWidget):
         self.rerun_cb = self._make_checkbox("运行后重跑失败脚本")
         self.rerun_cb.setChecked(rerun_enabled)
         col.addWidget(self.rerun_cb)
+        self.rdp_cb = self._make_checkbox("在 RDP 会话中运行")
+        self.rdp_cb.setToolTip("复用已登录会话，或打开本机远程桌面窗口")
+        col.addWidget(self.rdp_cb)
         return box
 
     def _make_post_run_group(
@@ -246,6 +250,7 @@ class RunOptionsEditor(QWidget):
             unmute_enabled=self.unmute_cb.isChecked(),
             close_running_enabled=self.close_running_cb.isChecked(),
             rerun_enabled=self.rerun_cb.isChecked(),
+            rdp_enabled=self.rdp_cb.isChecked(),
             notify_enabled=notify,
             email=self.email_edit.text().strip() if notify else "",
             auth_code=self.auth_edit.text().strip() if notify else "",

@@ -10,6 +10,8 @@ pub struct RunOptions {
     pub unmute_enabled: bool,
     pub close_running_enabled: bool,
     pub rerun_enabled: bool,
+    #[serde(default)]
+    pub rdp_enabled: bool,
     pub notify_enabled: bool,
     pub email: String,
     pub smtp_host: String,
@@ -34,6 +36,8 @@ impl RunOptions {
         });
         crate::dialogs::common::form_section(ui, "运行中", |ui| {
             ui.checkbox(&mut self.rerun_enabled, "重跑失败脚本");
+            ui.checkbox(&mut self.rdp_enabled, "在 RDP 会话中运行")
+                .on_hover_text("复用已登录会话，或打开本机远程桌面窗口");
         });
         crate::dialogs::common::form_section(ui, "运行后", |ui| {
             ui.checkbox(&mut self.unmute_enabled, "开启声音");
