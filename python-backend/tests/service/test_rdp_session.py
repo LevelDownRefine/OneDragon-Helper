@@ -85,3 +85,21 @@ class RdpSessionTests(unittest.TestCase):
         command = run.call_args.args[1]
         self.assertEqual(command[command.index("--plan-id") + 1], "test-plan")
         self.assertNotIn("--rdp-input", command)
+
+    @patch.object(rdp_session, "connect_session", return_value=2)
+    @patch.object(rdp_session, "run_in_session", return_value=0)
+    def test_single_launch_dispatch_preserves_script_and_target(self, run, _connect):
+        for target in ("script", "game"):
+            args = Namespace(command="rdp-launch", script="example", target=target)
+            self.assertEqual(_dispatch_rdp(args), 0)
+            self.assertEqual(run.call_args.args[0], 2)
+            self.assertEqual(
+                run.call_args.args[1][-5:],
+                [
+                    "rdp-launch",
+                    "--rdp-session",
+                    "2",
+                    "--script=example",
+                    f"--target={target}",
+                ],
+            )

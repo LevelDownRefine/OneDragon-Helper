@@ -474,7 +474,14 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.setdefault(
             SHUTDOWN_UI_ENV, str(Path(sys.executable).parent / APP_EXE)
         )
-    if not arguments or arguments[0] not in {"call", "serve", "run", "daily", "legacy"}:
+    if not arguments or arguments[0] not in {
+        "call",
+        "serve",
+        "run",
+        "daily",
+        "legacy",
+        "rdp-launch",
+    }:
         arguments = ["legacy", "--", *arguments]
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if stream is not None:
@@ -497,7 +504,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--rdp-input", type=Path, help=argparse.SUPPRESS)
     run.add_argument("--shutdown-ui", help=argparse.SUPPRESS)
     run.add_argument("--shutdown-ui-args", help=argparse.SUPPRESS)
-    for command in (run, daily):
+    launch = commands.add_parser("rdp-launch", help="在 RDP 会话启动单个脚本或游戏")
+    launch.add_argument("--script", required=True)
+    launch.add_argument("--target", choices=("script", "game"), required=True)
+    for command in (run, daily, launch):
         command.add_argument("--rdp-session", type=int, help=argparse.SUPPRESS)
     commands.add_parser("legacy", help="原助手 CLI 参数透传").add_argument(
         "arguments", nargs=argparse.REMAINDER
@@ -545,6 +555,9 @@ def _dispatch_rdp(args, payload=None):
         command.extend(("-m", "src.headless"))
     command.extend((args.command, "--rdp-session", str(session_id)))
     cwd = root if frozen else root / "python-backend"
+    if args.command == "rdp-launch":
+        command.extend((f"--script={args.script}", f"--target={args.target}"))
+        return run_in_session(session_id, command, cwd)
     if payload is None:
         command.extend(("--plan-id", args.plan_id))
         command.extend(("--shutdown-ui", args.shutdown_ui))
@@ -587,6 +600,10 @@ def _run_command(args: argparse.Namespace) -> int:
                 from src.service.rdp_session import scope_session
 
                 session_scope.enter_context(scope_session(args.rdp_session))
+            if args.command == "rdp-launch":
+                if args.rdp_session is None:
+                    return _dispatch_rdp(args)
+                return _launch_in_rdp(args.script, args.target)
             if args.command == "legacy":
                 from src.cli import build_parser, run_cli
 
@@ -656,7 +673,7 @@ def _run_command(args: argparse.Namespace) -> int:
         os._exit(0)
     except Exception:  # noqa: BLE001 -- 入口失败须输出启动错误并释放租约。
         logger.exception("无 GUI CLI 启动或传输失败")
-        if args.command in ("run", "daily", "legacy"):
+        if args.command in ("run", "daily", "legacy", "rdp-launch"):
             return 2
         _emit(
             {
@@ -670,6 +687,28 @@ def _run_command(args: argparse.Namespace) -> int:
             }
         )
         return 2
+
+
+def _launch_in_rdp(script_name: str, target: str) -> int:
+    import subprocess
+
+    from src.link import resolve_launch_target
+    from src.utils import open_in_explorer
+
+    launch = resolve_launch_target(script_name, target, in_rdp=True)
+    if launch["kind"] == "unavailable":
+        raise ValueError(launch["reason"])
+    if launch["kind"] == "association":
+        open_in_explorer(launch["path"])
+        return 0
+    assert launch["kind"] == "command"
+    completed = subprocess.run(
+        [launch["program"], *launch["args"]],
+        cwd=launch["cwd"],
+        env={**os.environ, **launch["env"]},
+        check=False,
+    )
+    return completed.returncode
 
 
 if __name__ == "__main__":

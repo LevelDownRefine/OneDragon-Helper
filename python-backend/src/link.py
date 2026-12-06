@@ -81,13 +81,36 @@ def resolve_script_target(script_name: str, target: str) -> dict:
     return {"kind": "path", "value": os.path.abspath(path)}
 
 
-def resolve_launch_target(script_name: str, target: str) -> dict:
+def resolve_launch_target(
+    script_name: str, target: str, *, in_rdp: bool = False
+) -> dict:
     """只解析启动信息；前端显式点击后启动，不启动调度链。"""
     if target not in ("script", "game"):
         raise ValueError("不支持的启动入口")
     script = get_script(script_name)
     if script is None:
         return {"kind": "unavailable", "reason": "脚本已不存在，请刷新列表"}
+    result = _local_launch_target(script_name, script, target)
+    if (
+        result["kind"] == "unavailable"
+        or in_rdp
+        or script.get("rdp_launch", False) is not True
+    ):
+        return result
+    frozen = getattr(sys, "frozen", False)
+    return {
+        "kind": "command",
+        "program": sys.executable,
+        "args": ([] if frozen else ["-m", "src.headless"])
+        + ["rdp-launch", f"--script={script_name}", f"--target={target}"],
+        "cwd": get_root_dir()
+        if frozen
+        else os.path.join(get_root_dir(), "python-backend"),
+        "env": {},
+    }
+
+
+def _local_launch_target(script_name: str, script: dict, target: str) -> dict:
     if target == "game":
         arguments = script.get("game_arguments", "")  # 旧配置可以没有游戏参数。
         if not isinstance(arguments, str):
