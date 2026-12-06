@@ -138,6 +138,8 @@ class RunOptions:
     close_running_enabled: bool = True
     rerun_enabled: bool = False
     rdp_enabled: bool = False
+    rdp_width: int = 1920
+    rdp_height: int = 1080
     notify_enabled: bool = False
     email: str = ""
     smtp_host: str = ""
@@ -175,6 +177,11 @@ def _parse_run_options(block: dict) -> RunOptions:
         smtp_host = str(notify.get("smtp_host") or "")
         raw_port = notify.get("smtp_port")
         smtp_port = str(raw_port) if raw_port is not None else ""
+    rdp = block.get("rdp", {})
+    if not isinstance(rdp, dict):
+        rdp = {}
+    width = rdp.get("width", 1920)
+    height = rdp.get("height", 1080)
     return RunOptions(
         shutdown_enabled=isinstance(shutdown, dict)
         and shutdown.get("after_run", False) is True,
@@ -184,6 +191,8 @@ def _parse_run_options(block: dict) -> RunOptions:
         close_running_enabled=_block_enabled(block, "close_running", True),
         rerun_enabled=_block_enabled(block, "rerun", False),
         rdp_enabled=_block_enabled(block, "rdp", False),
+        rdp_width=width if type(width) is int and 640 <= width <= 4096 else 1920,
+        rdp_height=height if type(height) is int and 480 <= height <= 4096 else 1080,
         notify_enabled=_block_enabled(block, "notify", False),
         email=email,
         smtp_host=smtp_host,
@@ -228,7 +237,11 @@ def _dump_run_options(options: RunOptions, base_notify: dict | None = None) -> d
         "unmute": {"enabled": bool(options.unmute_enabled)},
         "close_running": {"enabled": bool(options.close_running_enabled)},
         "rerun": {"enabled": bool(options.rerun_enabled)},
-        "rdp": {"enabled": options.rdp_enabled},
+        "rdp": {
+            "enabled": options.rdp_enabled,
+            "width": options.rdp_width,
+            "height": options.rdp_height,
+        },
         "notify": notify,
     }
 

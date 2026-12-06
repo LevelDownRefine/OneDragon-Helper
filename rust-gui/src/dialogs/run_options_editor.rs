@@ -12,11 +12,23 @@ pub struct RunOptions {
     pub rerun_enabled: bool,
     #[serde(default)]
     pub rdp_enabled: bool,
+    #[serde(default = "default_rdp_width")]
+    pub rdp_width: u32,
+    #[serde(default = "default_rdp_height")]
+    pub rdp_height: u32,
     pub notify_enabled: bool,
     pub email: String,
     pub smtp_host: String,
     pub smtp_port: String,
     pub auth_code: String,
+}
+
+fn default_rdp_width() -> u32 {
+    1920
+}
+
+fn default_rdp_height() -> u32 {
+    1080
 }
 
 impl RunOptions {
@@ -38,6 +50,12 @@ impl RunOptions {
             ui.checkbox(&mut self.rerun_enabled, "重跑失败脚本");
             ui.checkbox(&mut self.rdp_enabled, "在 RDP 会话中运行")
                 .on_hover_text("复用已登录会话，或打开本机远程桌面窗口");
+            ui.horizontal(|ui| {
+                ui.label("RDP 分辨率").on_hover_text("仅在新建连接时生效");
+                ui.add(egui::DragValue::new(&mut self.rdp_width).range(640..=4096));
+                ui.label("×");
+                ui.add(egui::DragValue::new(&mut self.rdp_height).range(480..=4096));
+            });
         });
         crate::dialogs::common::form_section(ui, "运行后", |ui| {
             ui.checkbox(&mut self.unmute_enabled, "开启声音");

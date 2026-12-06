@@ -63,7 +63,7 @@ def _active_sessions():
     return sessions, win32ts.ProcessIdToSessionId(os.getpid())
 
 
-def connect_session(timeout: float = 120) -> int:
+def connect_session(timeout: float = 120, *, resolution=(1920, 1080)) -> int:
     """Reuse an active session or let mstsc use Windows-managed credentials."""
     if os.name != "nt":
         raise ValueError("RDP 运行仅支持 Windows")
@@ -79,7 +79,7 @@ def connect_session(timeout: float = 120) -> int:
     credential, save = local_credentials()
     connected = False
     try:
-        process = open_local_client(credential)
+        process = open_local_client(credential, resolution=resolution)
         del credential
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:

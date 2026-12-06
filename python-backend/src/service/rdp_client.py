@@ -8,7 +8,7 @@ from pathlib import PureWindowsPath
 
 _HOST = r"""
 $ErrorActionPreference = 'Stop'
-$credential = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$connection = [Console]::In.ReadToEnd() | ConvertFrom-Json
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
 using System.Windows.Forms;
@@ -28,8 +28,8 @@ $form.Add_Shown({
     try {
         $rdp = $control.Client
         $rdp.Server = '127.0.0.1'
-        $rdp.DesktopWidth = 1920
-        $rdp.DesktopHeight = 1080
+        $rdp.DesktopWidth = [int]$connection.width
+        $rdp.DesktopHeight = [int]$connection.height
         $rdp.ColorDepth = 32
         $settings = $rdp.AdvancedSettings9
         $settings.EnableCredSspSupport = $true
@@ -39,6 +39,7 @@ $form.Add_Shown({
         $settings.RedirectPrinters = $false
         $settings.RedirectClipboard = $false
         $settings.RedirectSmartCards = $false
+        $credential = $connection.credential
         if ($credential -and $credential.password) {
             $name = $credential.user -split '\\', 2
             if ($name.Length -eq 2) {
@@ -48,7 +49,7 @@ $form.Add_Shown({
                 $rdp.UserName = $name[0]
             }
             $settings.ClearTextPassword = $credential.password
-            $script:credential = $null
+            $script:connection.credential = $null
         }
         $rdp.Connect()
     } catch {
@@ -111,13 +112,16 @@ def confirm_credentials(connected):
     win32cred.CredUIConfirmCredentials(_CREDENTIAL_TARGET, connected)
 
 
-def open_local_client(credential):
+def open_local_client(credential, *, resolution):
     powershell = (
         PureWindowsPath(os.environ["SYSTEMROOT"])
         / "System32/WindowsPowerShell/v1.0/powershell.exe"
     )
     command = base64.b64encode(_HOST.encode("utf-16-le")).decode("ascii")
-    payload = json.dumps(credential).encode("ascii")
+    width, height = resolution
+    payload = json.dumps(
+        {"credential": credential, "width": width, "height": height}
+    ).encode("ascii")
     process = subprocess.Popen(
         [str(powershell), "-NoProfile", "-STA", "-EncodedCommand", command],
         creationflags=subprocess.CREATE_NO_WINDOW,

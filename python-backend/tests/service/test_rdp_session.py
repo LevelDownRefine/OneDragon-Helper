@@ -26,8 +26,9 @@ class RdpSessionTests(unittest.TestCase):
 
     def test_config_is_opt_in_and_round_trips(self):
         self.assertFalse(_parse_run_options({}).rdp_enabled)
-        options = RunOptions(rdp_enabled=True)
+        options = RunOptions(rdp_enabled=True, rdp_width=1600, rdp_height=900)
         self.assertTrue(_parse_run_options(_dump_run_options(options)).rdp_enabled)
+        self.assertEqual(_parse_run_options(_dump_run_options(options)), options)
 
     def test_reconnect_uses_native_client_without_forcing_credential_prompt(self):
         credential = {"user": "example", "password": "example-password"}
@@ -42,8 +43,8 @@ class RdpSessionTests(unittest.TestCase):
             patch.object(rdp_client, "open_local_client") as popup,
             patch.object(rdp_client, "confirm_credentials") as confirm,
         ):
-            self.assertEqual(rdp_session.connect_session(), 2)
-            popup.assert_called_once_with(credential)
+            self.assertEqual(rdp_session.connect_session(resolution=(1600, 900)), 2)
+            popup.assert_called_once_with(credential, resolution=(1600, 900))
             confirm.assert_called_once_with(True)
 
     def test_wrong_runner_session_is_rejected_before_work(self):
@@ -71,6 +72,7 @@ class RdpSessionTests(unittest.TestCase):
         result = _dispatch_rdp(
             Namespace(command="run"),
             {"script_names": ["example"], "options": {"auth_code": "secret"}},
+            options=RunOptions(rdp_width=1600, rdp_height=900),
         )
         self.assertEqual(result, 0)
         self.assertFalse(Path(run.call_args.args[1][-1]).exists())
@@ -81,7 +83,7 @@ class RdpSessionTests(unittest.TestCase):
         args = Namespace(
             command="daily", plan_id="test-plan", shutdown_ui="", shutdown_ui_args="[]"
         )
-        self.assertEqual(_dispatch_rdp(args), 0)
+        self.assertEqual(_dispatch_rdp(args, options=RunOptions()), 0)
         command = run.call_args.args[1]
         self.assertEqual(command[command.index("--plan-id") + 1], "test-plan")
         self.assertNotIn("--rdp-input", command)
@@ -91,7 +93,7 @@ class RdpSessionTests(unittest.TestCase):
     def test_single_launch_dispatch_preserves_script_and_target(self, run, _connect):
         for target in ("script", "game"):
             args = Namespace(command="rdp-launch", script="example", target=target)
-            self.assertEqual(_dispatch_rdp(args), 0)
+            self.assertEqual(_dispatch_rdp(args, options=RunOptions()), 0)
             self.assertEqual(run.call_args.args[0], 2)
             self.assertEqual(
                 run.call_args.args[1][-5:],

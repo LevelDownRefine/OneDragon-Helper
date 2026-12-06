@@ -77,6 +77,8 @@ class TestRunConfirmDialog(unittest.TestCase):
         dlg.editor.rerun_cb.setChecked(False)
         self.assertFalse(dlg.editor.rdp_cb.isChecked())
         dlg.editor.rdp_cb.setChecked(True)
+        dlg.editor.rdp_width.setValue(1600)
+        dlg.editor.rdp_height.setValue(900)
         dlg.editor.notify_cb.setChecked(True)
         dlg._on_accept()
         self.assertEqual(
@@ -89,6 +91,8 @@ class TestRunConfirmDialog(unittest.TestCase):
                 "close_running_enabled": True,
                 "rerun_enabled": False,
                 "rdp_enabled": True,
+                "rdp_width": 1600,
+                "rdp_height": 900,
                 "notify_enabled": True,
                 "email": "",
                 "auth_code": "",

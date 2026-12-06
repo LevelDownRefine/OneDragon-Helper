@@ -55,6 +55,8 @@ class RunOptionsEditor(QWidget):
         )
         layout.addWidget(self._make_running_group(options.rerun_enabled))
         self.rdp_cb.setChecked(options.rdp_enabled)
+        self.rdp_width.setValue(options.rdp_width)
+        self.rdp_height.setValue(options.rdp_height)
         layout.addWidget(
             self._make_post_run_group(
                 options.unmute_enabled,
@@ -116,6 +118,23 @@ class RunOptionsEditor(QWidget):
         self.rdp_cb = self._make_checkbox("在 RDP 会话中运行")
         self.rdp_cb.setToolTip("复用已登录会话，或打开本机远程桌面窗口")
         col.addWidget(self.rdp_cb)
+        resolution = QHBoxLayout()
+        resolution.addWidget(QLabel("RDP 分辨率"))
+        self.rdp_width = QSpinBox(self)
+        self.rdp_height = QSpinBox(self)
+        for spin, minimum, label in (
+            (self.rdp_width, 640, "RDP 宽度"),
+            (self.rdp_height, 480, "RDP 高度"),
+        ):
+            spin.setRange(minimum, 4096)
+            spin.setStyleSheet(spin_box_qss())
+            spin.setAccessibleName(label)
+            spin.setToolTip("仅在新建 RDP 连接时生效")
+        resolution.addWidget(self.rdp_width)
+        resolution.addWidget(QLabel("×"))
+        resolution.addWidget(self.rdp_height)
+        resolution.addStretch()
+        col.addLayout(resolution)
         return box
 
     def _make_post_run_group(
@@ -251,6 +270,8 @@ class RunOptionsEditor(QWidget):
             close_running_enabled=self.close_running_cb.isChecked(),
             rerun_enabled=self.rerun_cb.isChecked(),
             rdp_enabled=self.rdp_cb.isChecked(),
+            rdp_width=self.rdp_width.value(),
+            rdp_height=self.rdp_height.value(),
             notify_enabled=notify,
             email=self.email_edit.text().strip() if notify else "",
             auth_code=self.auth_edit.text().strip() if notify else "",

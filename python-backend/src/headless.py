@@ -49,8 +49,8 @@ def _parse_run_options(values: dict, *, require_shutdown_ui: bool = True):
     from src.service.schedule import RunOptions
     from src.utils.utils_shutdown import shutdown_ui_supported
 
-    if isinstance(values, dict) and "rdp_enabled" not in values:
-        values = {**values, "rdp_enabled": False}
+    if isinstance(values, dict):
+        values = {"rdp_enabled": False, "rdp_width": 1920, "rdp_height": 1080, **values}
     if not isinstance(values, dict) or set(values) != {
         field.name for field in fields(RunOptions)
     }:
@@ -67,6 +67,8 @@ def _parse_run_options(values: dict, *, require_shutdown_ui: bool = True):
     )
     if not 0 <= options.shutdown_delay <= 86400:
         raise InvalidParams("关机延迟须为 0～86400 秒")
+    if not (640 <= options.rdp_width <= 4096 and 480 <= options.rdp_height <= 4096):
+        raise InvalidParams("RDP 分辨率的宽须为 640～4096，高须为 480～4096")
     if require_shutdown_ui and options.shutdown_enabled and not shutdown_ui_supported():
         raise InvalidParams("关机确认入口不可用，请关闭自动关机或重新启动前端")
     if options.smtp_port and (
@@ -540,14 +542,18 @@ def _console_output():
         yield
 
 
-def _dispatch_rdp(args, payload=None):
+def _dispatch_rdp(args, payload=None, *, options=None):
     from tempfile import TemporaryDirectory
 
     from src.service.rdp_session import connect_session, run_in_session
     from src.utils import get_root_dir
     from src.utils.utils_shutdown import SHUTDOWN_UI_ARGS_ENV, SHUTDOWN_UI_ENV
 
-    session_id = connect_session()
+    if options is None:
+        from src.service.schedule import load_run_options
+
+        options = load_run_options()
+    session_id = connect_session(resolution=(options.rdp_width, options.rdp_height))
     root = Path(get_root_dir())
     command = [sys.executable]
     frozen = getattr(sys, "frozen", False)
@@ -627,7 +633,7 @@ def _run_command(args: argparse.Namespace) -> int:
 
                     plan = load_daily_plan_by_id(getattr(args, "plan_id", "default"))
                     if plan and plan.enabled and plan.run_options.rdp_enabled:
-                        return _dispatch_rdp(args)
+                        return _dispatch_rdp(args, options=plan.run_options)
                 if getattr(args, "plan_id", "default") == "default":
                     service.run_daily_plan()
                 else:
@@ -660,7 +666,7 @@ def _run_command(args: argparse.Namespace) -> int:
                 assert "script_names" in payload and "options" in payload
                 options = _parse_run_options(payload["options"])
                 if options.rdp_enabled and getattr(args, "rdp_session", None) is None:
-                    return _dispatch_rdp(args, payload)
+                    return _dispatch_rdp(args, payload, options=options)
                 service.run_batch(payload["script_names"], options)
                 return 0
             return (
