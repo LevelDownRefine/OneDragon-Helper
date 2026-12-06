@@ -1,11 +1,11 @@
 import json
 import unittest
 from argparse import Namespace
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from unittest.mock import patch
 
 from src.headless import _dispatch_rdp
-from src.service import rdp_session
+from src.service import rdp_client, rdp_session
 from src.service.rdp_session import select_session
 from src.service.schedule import RunOptions, _dump_run_options, _parse_run_options
 
@@ -30,19 +30,21 @@ class RdpSessionTests(unittest.TestCase):
         self.assertTrue(_parse_run_options(_dump_run_options(options)).rdp_enabled)
 
     def test_reconnect_uses_native_client_without_forcing_credential_prompt(self):
+        credential = {"user": "example", "password": "example-password"}
         with (
             patch.object(rdp_session.os, "name", "nt"),
-            patch.object(rdp_session, "Path", PureWindowsPath),
-            patch.dict(rdp_session.os.environ, {"SYSTEMROOT": "C:/Windows"}),
             patch.object(
                 rdp_session, "_active_sessions", side_effect=[(set(), 1), ({2}, 1)]
             ),
-            patch.object(rdp_session.subprocess, "Popen") as popup,
+            patch.object(
+                rdp_client, "local_credentials", return_value=(credential, True)
+            ),
+            patch.object(rdp_client, "open_local_client") as popup,
+            patch.object(rdp_client, "confirm_credentials") as confirm,
         ):
             self.assertEqual(rdp_session.connect_session(), 2)
-            arguments = popup.call_args.args[0]
-            self.assertEqual(arguments[2], "/v:127.0.0.1")
-            self.assertNotIn("/prompt", arguments)
+            popup.assert_called_once_with(credential)
+            confirm.assert_called_once_with(True)
 
     def test_wrong_runner_session_is_rejected_before_work(self):
         with (

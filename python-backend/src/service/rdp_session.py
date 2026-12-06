@@ -5,7 +5,6 @@ import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 SESSION_SCOPE = "ODH_RDP_SESSION_ID"
@@ -71,30 +70,31 @@ def connect_session(timeout: float = 120) -> int:
     session_id = select_session(*_active_sessions())
     if session_id is not None:
         return session_id
-    client = Path(os.environ["SYSTEMROOT"]) / "System32" / "mstsc.exe"
-    with TemporaryDirectory(prefix="odh-rdp-client-") as directory:
-        profile = os.path.join(directory, "OneDragon.rdp")
-        with open(profile, "w", encoding="utf-16") as stream:
-            stream.write(
-                "full address:s:127.0.0.1\n"
-                "screen mode id:i:1\n"
-                "desktopwidth:i:1920\n"
-                "desktopheight:i:1080\n"
-                "dynamic resolution:i:0\n"
-                "smart sizing:i:1\n"
-                "desktopscalefactor:i:100\n"
-                "devicescalefactor:i:100\n"
-            )
-        process = subprocess.Popen([str(client), profile, "/v:127.0.0.1"])
+    from src.service.rdp_client import (
+        confirm_credentials,
+        local_credentials,
+        open_local_client,
+    )
+
+    credential, save = local_credentials()
+    connected = False
+    try:
+        process = open_local_client(credential)
+        del credential
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             session_id = select_session(*_active_sessions())
             if session_id is not None:
+                connected = True
                 return session_id
             if process.poll() is not None:
                 raise ValueError("远程桌面窗口已关闭，未建立 RDP 会话")
             time.sleep(0.5)
+        process.terminate()
         raise TimeoutError("等待 RDP 登录超时")
+    finally:
+        if save:
+            confirm_credentials(connected)
 
 
 @contextmanager
