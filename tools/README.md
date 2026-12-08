@@ -10,7 +10,6 @@
 | --- | --- |
 | `deploy\build-rust.bat` | Rust 完整包、ZIP 和校验文件 |
 | `python tools/build_rust.py --test` | Rust 构建后运行真实 EXE 测试，需管理员 |
-| `python -m tools.export_rust_icons` | 从 Qt 图标源生成编译期 `assets/icons/` |
 
 Rust 构建需 Windows、Rust 1.95+、MSVC。Rust 输出 `deploy/dist/rust/OneDragon-Helper`，同目录生成 `OneDragon-Helper-Rust.zip`。可用 `--output` 指定其他 Rust 输出目录。
 
@@ -67,5 +66,3 @@ python tools/sync_oknte_tasks.py
 上游未就绪时整次鸣潮同步暂缓，保留配置和状态，下次重试；异环独立继续。Action 用一次 `--apply --github-output ... --report ...` 获取并应用同一快照。写入先暂存，再替换配置，最后发布状态；本地 I/O 失败须使 Action 失败，不能按上游暂缓跳过。
 
 ## 测量
-
-`measure_gui_startup.py` 在临时完整包中测量首张任务画面回读；命令、条件与历史结果见 [完整包测量](../docs/rust-feasibility/assessment.md)。

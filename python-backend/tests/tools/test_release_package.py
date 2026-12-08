@@ -22,28 +22,6 @@ class TestReleasePackage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "哈希清单"):
             release.validate_package(self.root, self.package)
 
-    def test_qt_cli_runtime_is_isolated_and_in_plain_package(self):
-        self.write(self.package, "_internal/cli/_internal/python.dll", "cli-runtime")
-        release.prepare_package(self.root, self.package, "v1.2.3")
-        names = {
-            p.relative_to(self.package).as_posix()
-            for p in release.validate_package(self.root, self.package)
-        }
-        self.assertIn(release.QT_CLI_EXE, names)
-        self.assertIn("_internal/cli/_internal/python.dll", names)
-        self.assertIn("_internal/python.dll", names)
-        manifest = json.loads(
-            (self.package / "update-manifest.json").read_text(encoding="utf-8")
-        )
-        self.assertEqual(manifest["schema"], 1)
-        self.assertEqual(manifest["version"], "1.2.3")
-        self.assertEqual(
-            manifest["files"][release.QT_CLI_EXE],
-            hashlib.sha256(
-                (self.package / release.QT_CLI_EXE).read_bytes()
-            ).hexdigest(),
-        )
-
     def test_modified_program_file_rejected_and_prepare_refreshes_hashes(self):
         release.prepare_package(self.root, self.package, "v1.2.3")
         executable = self.package / release.EXE_NAME
@@ -60,13 +38,6 @@ class TestReleasePackage(unittest.TestCase):
             hashlib.sha256(executable.read_bytes()).hexdigest(),
         )
 
-    def test_source_relocation_preserves_installed_qml_path(self):
-        release.prepare_package(self.root, self.package, "v1.2.3")
-        source = self.root / "python-gui/src/gui/qml/main.qml"
-        installed = self.package / "src/gui/qml/main.qml"
-        self.assertEqual(installed.read_bytes(), source.read_bytes())
-        self.assertFalse((self.package / "python-gui").exists())
-
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(directory) / "repo"
@@ -81,14 +52,9 @@ class TestReleasePackage(unittest.TestCase):
             "config/daily_task_list.yml": "日常: []\n",
             "config/script_resources.yml": "version: 1\nscripts: {}\n",
             "assets/ds.ico": "icon",
-            "src/gui/qml/main.qml": "Window {}",
         }
         for name, content in self.resources.items():
-            self.write(
-                self.root,
-                "python-gui/" + name if name.startswith("src/gui/qml/") else name,
-                content,
-            )
+            self.write(self.root, name, content)
         self.write(
             self.root, "python-backend/pyproject.toml", '[project]\nversion = "0.0.1"\n'
         )
@@ -96,10 +62,7 @@ class TestReleasePackage(unittest.TestCase):
         self.git(
             "add",
             "--",
-            *[
-                "python-gui/" + name if name.startswith("src/gui/qml/") else name
-                for name in self.resources
-            ],
+            *self.resources,
             "python-backend/pyproject.toml",
         )
         self.git(
@@ -120,7 +83,8 @@ class TestReleasePackage(unittest.TestCase):
             release.EXE_NAME,
             release.RUNNER_NAME,
             release.UPDATER_EXE,
-            release.QT_CLI_EXE,
+            release.CLI_EXE,
+            release.RUST_RUNTIME,
             "_internal/python.dll",
         ):
             self.write(self.package, name, "binary")
@@ -165,7 +129,8 @@ class TestReleasePackage(unittest.TestCase):
                 release.EXE_NAME,
                 release.RUNNER_NAME,
                 release.UPDATER_EXE,
-                release.QT_CLI_EXE,
+                release.CLI_EXE,
+                release.RUST_RUNTIME,
                 release.VERSION_FILE,
                 release.MANIFEST_FILE,
                 "_internal/python.dll",
@@ -181,6 +146,7 @@ class TestReleasePackage(unittest.TestCase):
                 "version": "1.2.3",
                 "tag": "v1.2.3",
                 "commit": self.git("rev-parse", "HEAD"),
+                "frontend": "rust",
             },
         )
 
@@ -194,43 +160,16 @@ class TestReleasePackage(unittest.TestCase):
         )
         self.assertEqual(info["tag"], "")
 
-    def test_embedded_icons_stay_in_source_and_out_of_both_packages(self):
+    def test_embedded_icons_stay_in_source_and_out_of_package(self):
         icon = self.write(self.root, "assets/icons/home.png", "compiled icon")
         self.git("add", "--", "assets/icons/home.png")
-        for frontend in ("qt", "rust"):
-            with self.subTest(frontend=frontend):
-                package = self.package / frontend
-                names = [
-                    release.EXE_NAME,
-                    release.RUNNER_NAME,
-                    release.UPDATER_EXE,
-                    release.CLI_EXE if frontend == "rust" else release.QT_CLI_EXE,
-                    "_internal/python.dll",
-                ]
-                if frontend == "rust":
-                    names.extend((release.CLI_EXE, release.RUST_RUNTIME))
-                for name in names:
-                    self.write(package, name, "binary")
-                release.prepare_package(self.root, package, "v1.2.3", frontend=frontend)
-                names = {
-                    p.relative_to(package).as_posix()
-                    for p in release.validate_package(self.root, package)
-                }
-                self.assertNotIn("assets/icons/home.png", names)
-                self.assertFalse((package / "assets/icons").exists())
-                self.assertTrue((package / "assets/ds.ico").is_file())
-                output = self.package / f"{frontend}.zip"
-                release.archive_package(self.root, package, output)
-                with zipfile.ZipFile(output) as archive:
-                    self.assertFalse(
-                        any("/assets/icons/" in name for name in archive.namelist())
-                    )
-                self.assertEqual(icon.read_text(encoding="utf-8"), "compiled icon")
+        release.prepare_package(self.root, self.package, "v1.2.3")
+        self.assertFalse((self.package / "assets/icons").exists())
+        self.assertTrue((self.package / "assets/ds.ico").is_file())
+        self.assertEqual(icon.read_text(encoding="utf-8"), "compiled icon")
 
     def test_rust_package_requires_cli_and_excludes_qml_from_archive(self):
-        self.write(self.package, release.CLI_EXE, "backend")
-        self.write(self.package, release.RUST_RUNTIME, "runtime")
-        release.prepare_package(self.root, self.package, "v1.2.3", frontend="rust")
+        release.prepare_package(self.root, self.package, "v1.2.3")
         info = release.read_version(self.package)
         self.assertEqual(info["frontend"], "rust")
         self.assertTrue((self.package / release.CLI_EXE).is_file())
@@ -251,13 +190,15 @@ class TestReleasePackage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, release.CLI_EXE):
             release.validate_package(self.root, self.package)
 
-    def test_rust_package_rejects_qml_and_unknown_frontend(self):
-        with self.assertRaisesRegex(ValueError, "前端类型"):
-            release.prepare_package(self.root, self.package, frontend="invalid")
-        self.assertFalse((self.package / "version.json").exists())
-        self.write(self.package, release.CLI_EXE, "backend")
-        self.write(self.package, release.RUST_RUNTIME, "runtime")
-        release.prepare_package(self.root, self.package, frontend="rust")
+    def test_rejects_legacy_release_package(self):
+        (self.package / release.VERSION_FILE).write_text(
+            '{"version": "1.2.3"}', encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "Rust 前端"):
+            release.validate_package(self.root, self.package)
+
+    def test_rust_package_rejects_qml_directory(self):
+        release.prepare_package(self.root, self.package)
         self.write(self.package, "src/gui/qml/main.qml", "unused")
         with self.assertRaisesRegex(ValueError, "非程序目录"):
             release.validate_package(self.root, self.package)
@@ -390,27 +331,6 @@ class TestReleasePackage(unittest.TestCase):
             release.archive_package(self.root, self.package, output)
         self.assertFalse(output.exists())
 
-    def test_rust_package_runs_only_backend_exe_tests(self):
-        self.write(self.package, release.CLI_EXE, "backend")
-        self.write(self.package, release.RUST_RUNTIME, "runtime")
-        release.prepare_package(self.root, self.package, frontend="rust")
-        real_run = subprocess.run
-        commands = []
-
-        def run(command, **kwargs):
-            if command[0] == "git":
-                return real_run(command, **kwargs)
-            env = kwargs["env"]
-            sandbox = Path(env["ODH_PACKAGE_DIR"])
-            self.assertEqual(Path(env["ODH_CLI_EXE"]), sandbox / release.CLI_EXE)
-            self.assertNotIn(str(self.root / "python-gui/src"), env["PYTHONPATH"])
-            commands.append(Path(command[command.index("-s") + 1]))
-            return subprocess.CompletedProcess(command, 0)
-
-        with patch.object(release.subprocess, "run", side_effect=run):
-            self.assertEqual(release.test_package(self.root, self.package), 0)
-        self.assertEqual(commands, [Path("python-backend/tests")])
-
     def test_exe_tests_run_in_copy_and_preserve_exit_code(self):
         release.prepare_package(self.root, self.package)
         real_run = subprocess.run
@@ -422,10 +342,12 @@ class TestReleasePackage(unittest.TestCase):
             env = kwargs["env"]
             sandbox = Path(env["ODH_PACKAGE_DIR"])
             copies.append(sandbox)
+            self.assertEqual(command[command.index("-s") + 1], "python-backend/tests")
+            self.assertEqual(command[command.index("-p") + 1], "test_*_exe.py")
             self.assertNotEqual(sandbox, self.package)
             self.assertEqual(Path(env["ODH_GUI_EXE"]), sandbox / release.EXE_NAME)
             self.assertEqual(Path(env["ODH_RUNNER_EXE"]), sandbox / release.RUNNER_NAME)
-            self.assertEqual(Path(env["ODH_CLI_EXE"]), sandbox / release.QT_CLI_EXE)
+            self.assertEqual(Path(env["ODH_CLI_EXE"]), sandbox / release.CLI_EXE)
             self.write(sandbox, "config/config.yml", "test config")
             self.write(sandbox, "logs/test.log", "test log")
             return subprocess.CompletedProcess(command, exit_code)
@@ -447,7 +369,7 @@ class TestReleasePackage(unittest.TestCase):
                 self.assertEqual(
                     release.test_package(self.root, self.package), exit_code
                 )
-        self.assertEqual(len(copies), 4)
+        self.assertEqual(len(copies), 2)
         self.assertFalse((self.package / "config/config.yml").exists())
         self.assertFalse((self.package / "logs").exists())
         release.validate_package(self.root, self.package)

@@ -23,7 +23,6 @@ from updater.utils import file_digest, linked_path, relative_path  # noqa: E402
 
 from src.update import (  # noqa: E402
     CLI_EXE,
-    QT_CLI_EXE,
     UPDATER_EXE,
     read_version,
 )
@@ -61,40 +60,27 @@ MANIFEST_FILE = "update-manifest.json"
 logger = logging.getLogger(__name__)
 
 
-def resource_files(root: Path, frontend: str = "qt") -> list[str]:
+def resource_files(root: Path) -> list[str]:
     """收集 Git 跟踪的运行资源，拒绝误跟踪的用户配置与备份。"""
-    if frontend not in {"qt", "rust"}:
-        raise ValueError("前端类型无效")
-    resources = ["config", "assets", "README.md"]
-    if frontend == "qt":
-        resources.append("python-gui/src/gui/qml")
     result = subprocess.run(
-        ["git", "ls-files", "-z", "--", *resources],
+        ["git", "ls-files", "-z", "--", "config", "assets", "README.md"],
         cwd=root,
         check=True,
         capture_output=True,
     )
     names = sorted(result.stdout.decode("utf-8").split("\0")[:-1])
-    packaged_names = [
-        name.removeprefix("python-gui/")
-        if name.startswith("python-gui/src/gui/qml/")
-        else name
-        for name in names
-    ]
-    for source_name, name in zip(names, packaged_names, strict=True):
+    for name in names:
         if not program_path(name):
             raise ValueError(f"用户文件不能作为发布资源: {name}")
-        if linked_path(root / source_name):
-            raise ValueError(f"发布资源不能是符号链接: {source_name}")
-    # PNG 图标已编译进 Rust EXE；Qt 使用矢量图标源，发布包无需再拷贝。
-    return [name for name in packaged_names if not name.startswith("assets/icons/")]
+        if linked_path(root / name):
+            raise ValueError(f"发布资源不能是符号链接: {name}")
+    # PNG 图标已编译进 Rust EXE。
+    return [name for name in names if not name.startswith("assets/icons/")]
 
 
-def prepare_package(
-    root: Path, package: Path, tag: str = "", *, frontend: str = "qt"
-) -> None:
+def prepare_package(root: Path, package: Path, tag: str = "") -> None:
     """拷贝内置资源并写入构建版本；正式版本来自发布 tag。"""
-    names = resource_files(root, frontend)
+    names = resource_files(root)
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=root,
@@ -114,13 +100,8 @@ def prepare_package(
     for name in names:
         destination = package / name
         destination.parent.mkdir(parents=True, exist_ok=True)
-        source = root / (
-            "python-gui/" + name if name.startswith("src/gui/qml/") else name
-        )
-        shutil.copy2(source, destination)
-    metadata = {"version": version, "tag": tag, "commit": commit}
-    if frontend == "rust":
-        metadata["frontend"] = frontend
+        shutil.copy2(root / name, destination)
+    metadata = {"version": version, "tag": tag, "commit": commit, "frontend": "rust"}
     (package / VERSION_FILE).write_text(
         json.dumps(metadata, indent=2) + "\n",
         encoding="utf-8",
@@ -135,7 +116,7 @@ def prepare_package(
             {
                 "schema": 1,
                 "version": version,
-                "frontend": frontend,
+                "frontend": "rust",
                 "files": {
                     p.relative_to(package).as_posix(): file_digest(p) for p in files
                 },
@@ -153,19 +134,19 @@ def validate_package(root: Path, package: Path) -> list[Path]:
     """检查完整发布目录；清单外文件直接报错，避免发布个人数据或测试残留。"""
     if linked_path(package):
         raise ValueError("发布包目录不能是链接")
-    frontend = read_version(package)["frontend"]
-    expected = set(resource_files(root, frontend)) | {
+    if read_version(package)["frontend"] != "rust":
+        raise ValueError("发布包必须使用 Rust 前端")
+    expected = set(resource_files(root)) | {
+        CLI_EXE,
+        RUST_RUNTIME,
         EXE_NAME,
         RUNNER_NAME,
         UPDATER_EXE,
         VERSION_FILE,
     }
-    expected.add(CLI_EXE if frontend == "rust" else QT_CLI_EXE)
     manifest = package / MANIFEST_FILE
     if manifest.exists():
         expected.add(MANIFEST_FILE)
-    if frontend == "rust":
-        expected.update((CLI_EXE, RUST_RUNTIME))
     allowed_dirs = {"_internal"}
     for name in expected:
         allowed_dirs.update(
@@ -214,7 +195,7 @@ def validate_package(root: Path, package: Path) -> list[Path]:
             != {
                 "schema": 1,
                 "version": read_version(package)["version"],
-                "frontend": frontend,
+                "frontend": "rust",
                 "files": published,
             }
         ):
@@ -244,40 +225,33 @@ def test_package(root: Path, package: Path) -> int:
     try:
         sandbox = Path(directory.name) / package.name
         shutil.copytree(package, sandbox)
-        rust = read_version(sandbox)["frontend"] == "rust"
-        projects = ("python-backend",) if rust else ("python-backend", "python-gui")
         python_paths = [root / "python-backend", root / "python-backend/src", root]
-        if not rust:
-            python_paths.insert(0, root / "python-gui/src")
         env = dict(os.environ)
         env.update(
             PYTHONPATH=os.pathsep.join(map(str, python_paths)),
             ODH_PACKAGE_DIR=str(sandbox),
             ODH_GUI_EXE=str(sandbox / EXE_NAME),
             ODH_RUNNER_EXE=str(sandbox / RUNNER_NAME),
-            ODH_CLI_EXE=str(sandbox / (CLI_EXE if rust else QT_CLI_EXE)),
+            ODH_CLI_EXE=str(sandbox / CLI_EXE),
         )
-        result_code = 0
-        for project in projects:
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "unittest",
-                    "discover",
-                    "-s",
-                    f"{project}/tests",
-                    "-t",
-                    project,
-                    "-p",
-                    "test_*_exe.py",
-                    "-v",
-                ],
-                cwd=root,
-                env=env,
-                check=False,
-            )
-            result_code = result_code or result.returncode
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "python-backend/tests",
+                "-t",
+                "python-backend",
+                "-p",
+                "test_*_exe.py",
+                "-v",
+            ],
+            cwd=root,
+            env=env,
+            check=False,
+        )
     finally:
         try:
             directory.cleanup()
@@ -289,7 +263,7 @@ def test_package(root: Path, package: Path) -> int:
                 directory.name,
             )
     validate_package(root, package)
-    return result_code
+    return result.returncode
 
 
 def main() -> int:
@@ -301,11 +275,10 @@ def main() -> int:
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--tag", default=os.environ.get("ODH_RELEASE_TAG", ""))
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--frontend", choices=("qt", "rust"), default="qt")
     args = parser.parse_args()
     root, package = args.root.resolve(), args.package.resolve()
     if args.action == "prepare":
-        prepare_package(root, package, args.tag, frontend=args.frontend)
+        prepare_package(root, package, args.tag)
     elif args.action == "check":
         validate_package(root, package)
     elif args.action == "archive":

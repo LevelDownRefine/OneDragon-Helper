@@ -71,7 +71,7 @@ jobs:
 
       - name: Re-stamp reused package
         if: steps.fetch.outcome == 'success'
-        run: uv run python tools/release_package.py prepare --package deploy/dist/rust/OneDragon-Helper --frontend rust
+        run: uv run python tools/release_package.py prepare --package deploy/dist/rust/OneDragon-Helper
 
       - name: Install Rust for fallback
         if: steps.fetch.outcome != 'success'

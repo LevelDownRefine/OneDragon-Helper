@@ -5,7 +5,7 @@ OneDragon-Helper 是多游戏脚本调度器：GUI 选择任务 → 写原生配
 ## 环境与仓库
 
 - Python 3.11+，根目录 uv workspace 统一管理 `.venv/` 和 `uv.lock`；改代码前运行 `uv sync` 并激活环境（Windows Bash：`source .venv/Scripts/activate`；CMD：`call env.bat`）。
-- `rust-gui/` 为 egui/eframe 前端，`python-gui/` 为停止维护的历史源码，`python-backend/` 为无 Qt 业务后端。共享 config、assets、tools、deploy 留在根目录，源码和测试归各子项目。
+- `rust-gui/` 为 egui/eframe 前端，`python-backend/` 为无 Qt 业务后端。共享 config、assets、tools、deploy 留在根目录，源码和测试归各子项目。
 - `runner/`（OneDragonRunner）和 `updater/`（LevelDownRefine/updater）是独立 Git 子模块：改动在子仓提交并先推送，主仓只更新指针。`leveldown-updater` 从本地子模块严格可编辑安装。
 - Python 使用 ruff，行长 88、双引号；完整规则见 [编码约定](docs/CONVENTIONS.md)。
 

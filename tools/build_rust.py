@@ -113,7 +113,7 @@ def build(root: Path, destination: Path, *, tag: str = "", test: bool = False) -
         # Rust 启动时 Windows loader 尚不知道 Python 的 _internal 目录。
         shutil.copy2(package / "_internal" / RUST_RUNTIME, package / RUST_RUNTIME)
         embed_resources(package / APP_EXE, root / "assets/ds.ico")
-        prepare_package(root, package, tag, frontend="rust")
+        prepare_package(root, package, tag)
         if test:
             code = test_package(root, package)
             if code:
