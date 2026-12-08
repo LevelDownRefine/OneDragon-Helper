@@ -291,55 +291,18 @@ class TestMaaNativeConfig(unittest.TestCase):
         self.assertEqual(sum(task["Name"] == "理智作战" for task in self.queue()), 1)
         self.assertTrue(self.task("剿灭作战")["IsEnable"])
 
-    def test_gui_three_entries_select_and_disable_through_service(self):
-        from types import SimpleNamespace
-        from unittest.mock import MagicMock
+    def test_three_entries_select_and_disable_through_service(self):
+        from src.service.app_service import AppService
 
-        from gui.controllers.task_card import TaskCardController
-        from src.config.set_config import get_daily_map
-        from src.config.task.task_declarations import get_daily_configs
+        service = AppService(frontend="rust")
+        self.addCleanup(service.close)
+        service.select_daily("MAA", "活动关卡", "AT-7")
+        service.select_daily("MAA", "理智作战", "AP-5")
+        service.select_daily("MAA", "剩余理智", "1-7")
+        service.enable_daily("MAA", "理智作战", False)
 
-        self.cfg._init_config()
-        service = MagicMock()
-        service.get_daily_map.side_effect = get_daily_map
-        service.set_script_daily_task.side_effect = (
-            lambda script, task_name, sequence, daily_display_name: (
-                self.cfg.set_daily_task(daily_display_name, task_name, sequence)
-            )
-        )
-        service.set_script_daily_enabled.side_effect = lambda script, daily, enabled: (
-            self.cfg.set_daily_enabled(daily, enabled)
-        )
-        game_list = SimpleNamespace(
-            current_game={"script_name": "MAA", "display_name": "粥"}
-        )
-        controller = TaskCardController(game_list, service, MagicMock())
-        with (
-            patch(
-                "src.config.set_config.load_daily_map",
-                return_value={"MAA": get_daily_configs("MAA")},
-            ),
-            patch.object(
-                daily_mod, "read_activity_stages", return_value=self.stages
-            ) as reader,
-        ):
-            controller.build_daily_cache()
-            reader.assert_called_once_with(
-                "MAA", "cache/gui/StageActivityV2.json", "config/gui.new.json"
-            )
-            self.assertEqual(
-                [item["name"] for item in controller.daily_items],
-                ["活动关卡", "理智作战", "剩余理智"],
-            )
-            self.assertEqual(len(controller.daily_options("理智作战")), 16)
-            reader.reset_mock()
-            controller.selectDaily("活动关卡", "AT-7", None)
-            controller.selectDaily("理智作战", "AP-5", None)
-            controller.selectDaily("剩余理智", "1-7", None)
-            controller.setDailyEnabled("理智作战", False)
-            controller.daily_options("活动关卡")
-            reader.assert_not_called()  # 选择关卡和打开已缓存菜单都不重读资源。
         self.assertEqual(self.task("活动关优先")["StagePlan"], ["AT-7"])
+        self.assertEqual(self.task("理智作战")["StagePlan"], ["AP-5"])
         self.assertFalse(self.task("理智作战")["IsEnable"])
         self.assertTrue(self.task("剩余理智")["IsEnable"])
 

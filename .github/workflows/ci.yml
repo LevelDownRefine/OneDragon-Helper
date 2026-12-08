@@ -34,20 +34,19 @@ jobs:
 
       - name: Compile Python files
         run: |
-          uv run python -m compileall -q -x '\.venv' .
+          uv run python -m compileall -q python-backend tools runner
 
       - name: Lint with ruff
         run: |
-          uv run ruff check python-backend python-gui tools runner .agents/skills/onedragon-helper/scripts
+          uv run ruff check python-backend tools runner .agents/skills/onedragon-helper/scripts
 
       - name: Format check with ruff
         run: |
-          uv run ruff format --check python-backend python-gui tools runner .agents/skills/onedragon-helper/scripts
+          uv run ruff format --check python-backend tools runner .agents/skills/onedragon-helper/scripts
 
       - name: Run tests
         run: |
           uv run python -m unittest discover -s python-backend/tests -t python-backend -p 'test*.py'
-          uv run python -m unittest discover -s python-gui/tests -t python-gui -p 'test*.py'
 
       - name: Set up Rust prototype toolchain
         run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy

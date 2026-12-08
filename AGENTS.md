@@ -5,7 +5,7 @@ OneDragon-Helper 是多游戏脚本调度器：GUI 选择任务 → 写原生配
 ## 环境与仓库
 
 - Python 3.11+，根目录 uv workspace 统一管理 `.venv/` 和 `uv.lock`；改代码前运行 `uv sync` 并激活环境（Windows Bash：`source .venv/Scripts/activate`；CMD：`call env.bat`）。
-- `rust-gui/` 为 egui/eframe 前端，`python-gui/` 为 PySide6/QML 前端，`python-backend/` 为无 Qt 业务后端。共享 config、assets、tools、deploy 留在根目录，源码和测试归各子项目。
+- `rust-gui/` 为 egui/eframe 前端，`python-gui/` 为停止维护的历史源码，`python-backend/` 为无 Qt 业务后端。共享 config、assets、tools、deploy 留在根目录，源码和测试归各子项目。
 - `runner/`（OneDragonRunner）和 `updater/`（LevelDownRefine/updater）是独立 Git 子模块：改动在子仓提交并先推送，主仓只更新指针。`leveldown-updater` 从本地子模块严格可编辑安装。
 - Python 使用 ruff，行长 88、双引号；完整规则见 [编码约定](docs/CONVENTIONS.md)。
 
@@ -15,7 +15,7 @@ OneDragon-Helper 是多游戏脚本调度器：GUI 选择任务 → 写原生配
 | --- | --- |
 | [配置适配器](python-backend/src/config/set_config.md) | 适配原生配置路径、格式和字段，不承担 service 外观职责 |
 | [runner](runner/README.md) | 按链逐条执行，block 控制阻塞 |
-| [Rust GUI](rust-gui/README.md) / [Qt GUI](python-gui/src/gui/README.md) | 纯界面、控制器和弹窗；不写配置、不承载业务 |
+| [Rust GUI](rust-gui/README.md) | 纯界面、控制器和弹窗；不写配置、不承载业务 |
 | [service](python-backend/src/service/README.md) | AppService 统一整合读写、校验、链及运行命令，无 Qt 依赖 |
 
 更新内核归 updater 子库；助手适配、UpdateSession 与独立更新器入口集中在 `python-backend/src/update.py`，由 AppService 薄委托。
@@ -36,6 +36,6 @@ OneDragon-Helper 是多游戏脚本调度器：GUI 选择任务 → 写原生配
 - 不可能发生的事用 assert；可恢复错误显式处理。
 - 字典先 assert 键存在再索引，不用无默认值的 .get()；例外边界见编码约定。
 - 不静默吞异常，捕获尽量指定类型；日志用 logging，禁止裸 print。
-- 功能改动必须补测试；改完运行两套 Python 全量测试、ruff check 和 ruff format --check，命令见 [测试指南](docs/TESTING.md)。两套件分开跑，格式失败修复后重查。
+- 功能改动必须补测试；改完运行 Python 后端和 Rust 全量测试、ruff check 和 ruff format --check，命令见 [测试指南](docs/TESTING.md)。格式失败修复后重查。
 - 不动 .bak 或备份，除非先获用户同意。
 - Commit 使用 Conventional Commits 前缀及 ≤50 字符主题；注释和备注只写要点。

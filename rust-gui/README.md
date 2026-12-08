@@ -1,6 +1,6 @@
 # Rust GUI
 
-基于 egui/eframe 的 Windows 界面，与 Qt 前端共用 Python 后端。前端负责绘制、交互、媒体解码和系统打开动作；配置读写、任务适配、备份、计划及更新经无 Qt CLI 调用 AppService。
+基于 egui/eframe 的 Windows 界面，通过 Python 后端执行业务。前端负责绘制、交互、媒体解码和系统打开动作；配置读写、任务适配、备份、计划及更新经无 Qt CLI 调用 AppService。
 
 ## 启动与构建
 

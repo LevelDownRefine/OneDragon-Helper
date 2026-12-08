@@ -56,9 +56,7 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
-      # 拉取该 run 的 Qt 发布目录与 Rust 发布目录。产物缺失/已过期（保留 7 天）则本步失败，
-      # 交由后续 fallback 步骤承接。
-      - name: Fetch reused build artifacts
+      - name: Fetch reused Rust build artifact
         id: fetch
         if: needs.locate-build.outputs.run-id != ''
         continue-on-error: true
@@ -66,33 +64,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p deploy/dist deploy/dist/rust
-          gh run download "${{ needs.locate-build.outputs.run-id }}" \
-            --name OneDragon-Helper-windows --dir deploy/dist/OneDragon-Helper
+          mkdir -p deploy/dist/rust
           gh run download "${{ needs.locate-build.outputs.run-id }}" \
             --name OneDragon-Helper-Rust-windows --dir deploy/dist/rust/OneDragon-Helper
-          # 校验产物形态：缺 version.json 说明产物缺失/过期或形态不符（如仍是旧的 ZIP 形态），
-          # 本步失败后由 fallback 全量构建。
-          for pkg in deploy/dist/OneDragon-Helper deploy/dist/rust/OneDragon-Helper; do
-            test -f "$pkg/version.json" || { echo "复用产物不可用：缺少 $pkg/version.json"; exit 1; }
-          done
+          test -f deploy/dist/rust/OneDragon-Helper/version.json
 
-      # 复用路径：产物是同一 commit 的确定性字节，只需把 dev 版本戳改成发布 tag。
-      # 不传 --tag：release_package.py 默认读环境变量 ODH_RELEASE_TAG（job env 已注入）。
-      # 用 bash 而非 pwsh：pwsh 步骤只取最后一条命令的退出码，两条 prepare 里第一条失败会被掩盖。
-      - name: Re-stamp reused packages
+      - name: Re-stamp reused package
         if: steps.fetch.outcome == 'success'
-        shell: bash
-        run: |
-          uv run python tools/release_package.py prepare --package deploy/dist/OneDragon-Helper
-          uv run python tools/release_package.py prepare --package deploy/dist/rust/OneDragon-Helper --frontend rust
-
-      # 回退路径：按原方式全量构建并跑 exe 集成测试。build.bat 会先清空 deploy/dist，
-      # 顺带清掉可能残留的下载产物。
-      - name: Build EXE and run exe integration tests (fallback)
-        if: steps.fetch.outcome != 'success'
-        shell: cmd
-        run: call deploy\build.bat
+        run: uv run python tools/release_package.py prepare --package deploy/dist/rust/OneDragon-Helper --frontend rust
 
       - name: Install Rust for fallback
         if: steps.fetch.outcome != 'success'
@@ -118,7 +97,6 @@ jobs:
       - name: Package release archives
         shell: bash
         run: |
-          uv run python tools/release_package.py archive --package deploy/dist/OneDragon-Helper --output OneDragon-Helper.zip
           uv run python tools/release_package.py archive --package deploy/dist/rust/OneDragon-Helper --output deploy/dist/rust/OneDragon-Helper-Rust.zip
           uv run python tools/package_skill.py --output onedragon-helper-skill.zip
 
@@ -148,12 +126,11 @@ jobs:
           else
             changelog=$'\n\n## 首次发布'
           fi
-          notes=$(printf '%s\n\n推荐使用 **OneDragon-Helper-Rust.zip**，备用包为 **OneDragon-Helper.zip**，下载后解压即可使用。Agent Skill 另见 **onedragon-helper-skill.zip**。%s' "自动构建发布 $version（对应 commit: $GITHUB_SHA）" "$changelog")
+          notes=$(printf '%s\n\n下载 **OneDragon-Helper-Rust.zip** 后解压即可使用。Agent Skill 另见 **onedragon-helper-skill.zip**。%s' "自动构建发布 $version（对应 commit: $GITHUB_SHA）" "$changelog")
           gh release create "$version" \
             --target "$GITHUB_SHA" \
             --title "$version" \
             --notes "$notes" \
-            OneDragon-Helper.zip OneDragon-Helper.zip.sha256 \
             deploy/dist/rust/OneDragon-Helper-Rust.zip \
             deploy/dist/rust/OneDragon-Helper-Rust.zip.sha256 \
             onedragon-helper-skill.zip onedragon-helper-skill.zip.sha256

@@ -24,8 +24,8 @@ if exist "%env_script%" (
     echo [WARN] 未找到 env.bat，使用当前环境
 )
 
-:: 共享环境的可编辑包可能指向另一份检出；从本启动器所在目录加载源码。
-python "%base%tools\run_python_gui.py" %*
+:: 保留现有桌面快捷方式，统一启动 Rust 前端。
+call "%base%launcher-rust.bat" %*
 set "gui_exit=%ERRORLEVEL%"
 
 endlocal & exit /b %gui_exit%
