@@ -244,30 +244,21 @@ def test_package(root: Path, package: Path) -> int:
     try:
         sandbox = Path(directory.name) / package.name
         shutil.copytree(package, sandbox)
+        rust = read_version(sandbox)["frontend"] == "rust"
+        projects = ("python-backend",) if rust else ("python-backend", "python-gui")
+        python_paths = [root / "python-backend", root / "python-backend/src", root]
+        if not rust:
+            python_paths.insert(0, root / "python-gui/src")
         env = dict(os.environ)
         env.update(
-            PYTHONPATH=os.pathsep.join(
-                (
-                    str(root / "python-gui/src"),
-                    str(root / "python-backend"),
-                    str(root / "python-backend/src"),
-                    str(root),
-                )
-            ),
+            PYTHONPATH=os.pathsep.join(map(str, python_paths)),
             ODH_PACKAGE_DIR=str(sandbox),
             ODH_GUI_EXE=str(sandbox / EXE_NAME),
             ODH_RUNNER_EXE=str(sandbox / RUNNER_NAME),
-            ODH_CLI_EXE=str(
-                sandbox
-                / (
-                    CLI_EXE
-                    if read_version(sandbox)["frontend"] == "rust"
-                    else QT_CLI_EXE
-                )
-            ),
+            ODH_CLI_EXE=str(sandbox / (CLI_EXE if rust else QT_CLI_EXE)),
         )
         result_code = 0
-        for project in ("python-backend", "python-gui"):
+        for project in projects:
             result = subprocess.run(
                 [
                     sys.executable,

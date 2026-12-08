@@ -390,6 +390,27 @@ class TestReleasePackage(unittest.TestCase):
             release.archive_package(self.root, self.package, output)
         self.assertFalse(output.exists())
 
+    def test_rust_package_runs_only_backend_exe_tests(self):
+        self.write(self.package, release.CLI_EXE, "backend")
+        self.write(self.package, release.RUST_RUNTIME, "runtime")
+        release.prepare_package(self.root, self.package, frontend="rust")
+        real_run = subprocess.run
+        commands = []
+
+        def run(command, **kwargs):
+            if command[0] == "git":
+                return real_run(command, **kwargs)
+            env = kwargs["env"]
+            sandbox = Path(env["ODH_PACKAGE_DIR"])
+            self.assertEqual(Path(env["ODH_CLI_EXE"]), sandbox / release.CLI_EXE)
+            self.assertNotIn(str(self.root / "python-gui/src"), env["PYTHONPATH"])
+            commands.append(Path(command[command.index("-s") + 1]))
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.object(release.subprocess, "run", side_effect=run):
+            self.assertEqual(release.test_package(self.root, self.package), 0)
+        self.assertEqual(commands, [Path("python-backend/tests")])
+
     def test_exe_tests_run_in_copy_and_preserve_exit_code(self):
         release.prepare_package(self.root, self.package)
         real_run = subprocess.run
