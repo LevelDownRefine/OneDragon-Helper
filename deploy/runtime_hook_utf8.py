@@ -7,7 +7,6 @@ GUI exe 与 Runner exe 共用。冻结后运行在英文 locale(cp1252) 的 Wind
 实测 GUI exe 出现 1 fail + 3 timeout）。此 hook 在 main 导入任何会打印中文的模块之前，
 把 ``sys.stdout``/``sys.stderr`` 强制为 UTF-8（errors=replace）。
 
-注意：build.bat 以 deploy/ 为 CWD 调 pyinstaller，但两个 spec 都用 SPECPATH 拼绝对路径引用本文件。
 """
 
 import contextlib

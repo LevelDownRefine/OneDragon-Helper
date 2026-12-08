@@ -4,16 +4,14 @@
 
 ## 启动与构建
 
-`launcher.bat` 经 `run_python_gui.py` 优先加载当前检出的源码；`env.bat` 复用已激活环境或向父目录查找 `.venv`。Rust 启动参数见 [Rust GUI](../rust-gui/README.md)。
+`env.bat` 复用已激活环境或向父目录查找 `.venv`。Rust 启动参数见 [Rust GUI](../rust-gui/README.md)。
 
 | 命令（仓库根目录） | 结果 |
 | --- | --- |
-| `deploy\build.bat` | Qt 完整包及 EXE 测试 |
 | `deploy\build-rust.bat` | Rust 完整包、ZIP 和校验文件 |
 | `python tools/build_rust.py --test` | Rust 构建后运行真实 EXE 测试，需管理员 |
-| `python -m tools.export_rust_icons` | 从 Qt 图标源生成编译期 `assets/icons/` |
 
-Rust 构建需 Windows、Rust 1.95+、MSVC。Qt 输出 `deploy/dist/OneDragon-Helper`；Rust 输出 `deploy/dist/rust/OneDragon-Helper`，同目录生成 `OneDragon-Helper-Rust.zip`。可用 `--output` 指定其他 Rust 输出目录。
+Rust 构建需 Windows、Rust 1.95+、MSVC。Rust 输出 `deploy/dist/rust/OneDragon-Helper`，同目录生成 `OneDragon-Helper-Rust.zip`。可用 `--output` 指定其他 Rust 输出目录。
 
 构建仅替换通过文件范围和清单哈希校验的输出；存在用户数据、额外文件或已修改程序时拒绝覆盖。日常安装应解压到独立目录。测试和平台前置见 [测试指南](../docs/TESTING.md)。
 
@@ -21,7 +19,7 @@ Rust 构建需 Windows、Rust 1.95+、MSVC。Qt 输出 `deploy/dist/OneDragon-He
 
 推送 `v主版本.次版本.修订版本` tag 触发正式发布；手动 dispatch 只构建和测试。发布优先复用同提交、主分支 push 的成功完整构建，运行中最多等待 20 分钟；无法复用时重建并测试，不复用 PR 产物。
 
-`release_package.py` 收集 Git 跟踪的 config、assets、README 和 Qt QML；Rust 不含 QML。编译期 `assets/icons/` 不重复拷贝。独立 CLI、Runner、Updater 随包发布，Rust 包还要求主程序同级 CRT。
+`release_package.py` 收集 Git 跟踪的 config、assets和 README。编译期 `assets/icons/` 不重复拷贝。独立 CLI、Runner、Updater 随包发布，Rust 包还要求主程序同级 CRT。
 
 `config.yml/schedule.yml/weekly.yml`、壁纸映射和缓存、脚本链、日志及备份不进入安装包，即使误被 Git 跟踪也拒绝打包。缺失的用户 YAML 首次启动从模板生成，已有配置保留。
 
@@ -29,7 +27,6 @@ Rust 构建需 Windows、Rust 1.95+、MSVC。Qt 输出 `deploy/dist/OneDragon-He
 
 ```bash
 python tools/release_package.py check --package deploy/dist/OneDragon-Helper
-python tools/release_package.py archive --package deploy/dist/OneDragon-Helper --output OneDragon-Helper.zip
 python tools/package_skill.py --output onedragon-helper-skill.zip
 ```
 
@@ -67,7 +64,3 @@ python tools/sync_oknte_tasks.py
 4. 同时更新任务声明和状态，PR 附完整编号、名称及来源提交供核对。状态仅存分组、稳定 ID、版本和来源，不重复保存名称。
 
 上游未就绪时整次鸣潮同步暂缓，保留配置和状态，下次重试；异环独立继续。Action 用一次 `--apply --github-output ... --report ...` 获取并应用同一快照。写入先暂存，再替换配置，最后发布状态；本地 I/O 失败须使 Action 失败，不能按上游暂缓跳过。
-
-## 测量
-
-`measure_gui_startup.py` 在临时完整包中测量首张任务画面回读；命令、条件与历史结果见 [完整包测量](../docs/rust-feasibility/assessment.md)。

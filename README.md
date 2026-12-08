@@ -14,7 +14,10 @@
 
 ## 使用
 
-从 [Releases](https://github.com/LevelDownRefine/OneDragon-Helper/releases) 下载并解压完整安装包，运行主程序。Rust 包为 `OneDragon-Helper-Rust.zip`（推荐），Qt 包为 `OneDragon-Helper.zip`。各游戏脚本需自行安装，再添加到助手。
+从 [Releases](https://github.com/LevelDownRefine/OneDragon-Helper/releases) 下载并解压完整安装包，运行主程序。Windows 安装包为 `OneDragon-Helper-Rust.zip`。
+
+Python/Qt 前端已停止维护，旧版本仍可从历史 Release 下载。Qt 用户请备份现有配置，再从 Releases 下载 Rust 包手动迁移。
+源码目录中已有的 `launcher.bat` 快捷方式会启动 Rust 前端。
 
 ## 源码运行
 
@@ -23,16 +26,16 @@ Python 3.11+
 ```powershell
 git submodule update --init --recursive
 uv sync
-.launcher-rust.bat
+.\launcher-rust.bat
 ```
 
-Rust 界面另需 Rust 1.95+ 和 Windows MSVC 工具链；Qt 界面使用 `launcher.bat`。
+源码运行还需 Rust 1.95+ 和 Windows MSVC 工具链。
 
 ## 开发导航
 
 | 目录 | 职责 |
 | --- | --- |
-| [rust-gui](rust-gui/README.md) / [python-gui](python-gui/README.md) | Rust / Qt 界面 |
+| [rust-gui](rust-gui/README.md) | Rust 界面 |
 | [python-backend](python-backend/README.md) | 配置适配、业务服务、无 Qt CLI |
 | [runner](runner/README.md) / [updater](updater/README.md) | 运行器 / 更新内核，均为独立子模块 |
 | `config/`、`assets/` | 共享声明、模板与资源 |

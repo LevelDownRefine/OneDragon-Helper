@@ -3,7 +3,7 @@
 config-settings-package = { leveldown-updater = { editable_mode = "strict" } }
 
 [tool.uv.workspace]
-members = ["python-backend", "python-gui"]
+members = ["python-backend"]
 
 # Ruff configuration
 [tool.ruff]
@@ -46,6 +46,11 @@ skip-magic-trailing-comma = false
 
 # Like Black, automatically detect the appropriate line ending.
 line-ending = "auto"
+
+[dependency-groups]
+dev = [
+    "pillow>=12,<13",
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["gui", "src", "tests", "tools"]

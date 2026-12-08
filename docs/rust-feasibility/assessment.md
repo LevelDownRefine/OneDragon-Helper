@@ -29,11 +29,7 @@
 
 ## 复现
 
-按 [工具指南](../../tools/README.md) 构建干净的完整包，在已激活的 Python 环境中运行：
-
-```powershell
-python tools/measure_gui_startup.py --qt-package deploy/dist/OneDragon-Helper --rust-package deploy/dist/rust/OneDragon-Helper --output .cache/gui-startup.json --runs 15
-```
+可从仓库历史查阅测量脚本和当时的构建方式，复现时使用同一版本的工具与完整包。
 
 工具校验清单后仅修改临时副本，反复打开并关闭可见窗口；需要 Windows，无需管理员。输出环境、EXE 哈希、逐次样本及统计；提前退出、缺少就绪标记或截图失败均使测量失败。
 
