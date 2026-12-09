@@ -2,7 +2,7 @@ import json
 import unittest
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, Mock, patch
 
 from src.headless import _dispatch_rdp
 from src.service import rdp_client, rdp_session
@@ -11,6 +11,31 @@ from src.service.schedule import RunOptions, _dump_run_options, _parse_run_optio
 
 
 class RdpSessionTests(unittest.TestCase):
+    def test_runex_targets_session_and_deletes_task(self):
+        class ComError(Exception):
+            pass
+
+        scheduler = MagicMock()
+        folder = scheduler.GetFolder.return_value
+        task = folder.RegisterTaskDefinition.return_value
+        task.State = 3
+        task.LastTaskResult = 0
+        modules = {
+            "win32api": Mock(),
+            "pywintypes": Mock(com_error=ComError),
+            "win32com.client.dynamic": Mock(Dispatch=Mock(return_value=scheduler)),
+        }
+        with patch.dict("sys.modules", modules):
+            self.assertEqual(rdp_session.run_in_session(42, ["python.exe"], "."), 0)
+            task.RunEx.assert_called_once_with(None, 4, 42, "")
+            folder.DeleteTask.assert_called_once()
+            folder.DeleteTask.reset_mock()
+
+            task.RunEx.side_effect = ComError()
+            with self.assertRaisesRegex(RuntimeError, "无法在指定 RDP 会话"):
+                rdp_session.run_in_session(42, ["python.exe"], ".")
+            folder.DeleteTask.assert_called_once()
+
     def test_no_session_requires_connection(self):
         self.assertIsNone(select_session(set(), 1))
 
