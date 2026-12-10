@@ -23,7 +23,7 @@ _GROUPS = {
         "收信用",
         "买信用商店",
     ],
-    "战斗任务": ["演算", "影拓丰碑"],
+    "战斗任务": ["演算", "战争回响"],
     "奖励任务": ["活动奖励", "日常奖励"],
     "农牧任务": ["农牧相关"],
     "自动送货任务": ["自动送货"],
@@ -84,7 +84,7 @@ class TestEndfieldTaskSwitches(unittest.TestCase):
                 {
                     "name": name,
                     "enabled": name
-                    not in {"执行外部命令", "清理基质", "环境监测", "影拓丰碑"},
+                    not in {"执行外部命令", "清理基质", "环境监测", "战争回响"},
                 }
                 for name in expected
             ],
@@ -158,18 +158,18 @@ class TestEndfieldTaskSwitches(unittest.TestCase):
 
     def test_battle_switch_and_daily_card_do_not_overwrite_each_other(self):
         seed = self.load()
-        seed["战斗任务"].append("影拓丰碑")
+        seed["战斗任务"].append("战争回响")
         self.save("DailyTask.json", seed)
         cfg = EndfieldConfig()
         cfg.set_daily_enabled("每日任务", False)
-        self.assertEqual(self.load()["战斗任务"], ["演算", "影拓丰碑"])
+        self.assertEqual(self.load()["战斗任务"], ["演算", "战争回响"])
         self.assertEqual(self.switch.write({"演算": False}), 1)
-        self.assertEqual(self.load()["战斗任务"], ["影拓丰碑"])
+        self.assertEqual(self.load()["战斗任务"], ["战争回响"])
         cfg.set_daily_task("每日任务", "能量淤积点", "枢纽区")
-        self.assertEqual(self.load()["战斗任务"], ["影拓丰碑", "刷体力"])
+        self.assertEqual(self.load()["战斗任务"], ["战争回响", "刷体力"])
         self.assertEqual(self.load("DailyBattleTask.json")["体力本"], "枢纽区")
         self.assertEqual(self.switch.write({"演算": True}), 1)
-        self.assertEqual(self.load()["战斗任务"], ["影拓丰碑", "刷体力", "演算"])
+        self.assertEqual(self.load()["战斗任务"], ["战争回响", "刷体力", "演算"])
 
     def test_external_command_boolean_still_round_trips(self):
         expected = self.load()

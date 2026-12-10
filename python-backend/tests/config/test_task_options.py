@@ -246,13 +246,6 @@ class TestTaskOptions(unittest.TestCase):
                 "仅滑索",
                 "网格导航",
             ),
-            (
-                "DailyYingTuoTask",
-                "⭐领取影拓丰碑奖励",
-                "yingtuo_claim_reward",
-                True,
-                False,
-            ),
         )
         for name, key, _, initial, _ in cases:
             (config_dir / f"{name}.json").write_text(
@@ -264,7 +257,7 @@ class TestTaskOptions(unittest.TestCase):
         options = mod.task_options_of("ok-ef")
         rows = {row["id"]: row for row in options.read()}
         self.assertEqual(rows["delivery_arrival_mode"]["tasks"], ["自动送货"])
-        self.assertEqual(rows["yingtuo_claim_reward"]["tasks"], ["影拓丰碑"])
+        self.assertNotIn("yingtuo_claim_reward", rows)
         options.write_prepared(
             options.prepare({ident: selected for _, _, ident, _, selected in cases})
         )
