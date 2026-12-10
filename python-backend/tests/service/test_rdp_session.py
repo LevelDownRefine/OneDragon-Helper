@@ -72,6 +72,32 @@ class RdpSessionTests(unittest.TestCase):
             popup.assert_called_once_with(credential, resolution=(1600, 900))
             confirm.assert_called_once_with(True)
 
+    def test_native_client_profile_creates_separate_session(self):
+        credential = {"user": "example", "password": "secret"}
+        crypt = Mock()
+        crypt.CryptProtectData.return_value = b"\x01\x02"
+        with (
+            patch.dict("sys.modules", {"win32crypt": crypt}),
+            patch.dict("os.environ", {"SYSTEMROOT": r"C:\Windows"}),
+            patch("subprocess.Popen") as popen,
+        ):
+            process = rdp_client.open_local_client(credential, resolution=(1600, 900))
+        args = popen.call_args.args[0]
+        self.assertEqual(args[0], r"C:\Windows\System32\mstsc.exe")
+        profile = Path(args[1])
+        self.addCleanup(profile.unlink, missing_ok=True)
+        content = profile.read_text(encoding="utf-16")
+        self.assertIn("full address:s:127.0.0.1", content)
+        self.assertIn("username:s:example", content)
+        self.assertIn("disableconnectionsharing:i:1", content)
+        self.assertIn("authentication level:i:0", content)
+        self.assertIn("desktopwidth:i:1600", content)
+        self.assertIn("desktopheight:i:900", content)
+        self.assertIn("password 51:b:0102", content)
+        self.assertEqual(process.odh_rdp_file, str(profile))
+        rdp_client.cleanup_local_client(process)
+        self.assertFalse(profile.exists())
+
     def test_wrong_runner_session_is_rejected_before_work(self):
         with (
             patch.object(rdp_session, "_active_sessions", return_value=({2}, 1)),

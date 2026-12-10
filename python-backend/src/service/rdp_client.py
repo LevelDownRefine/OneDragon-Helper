@@ -1,68 +1,68 @@
-"""Visible Windows RDP client for both packaged frontends."""
+"""Windows RDP client launched through mstsc for both packaged frontends."""
 
-import base64
-import json
+import logging
 import os
 import subprocess
+import tempfile
 from pathlib import PureWindowsPath
 
-_HOST = r"""
-$ErrorActionPreference = 'Stop'
-$connection = [Console]::In.ReadToEnd() | ConvertFrom-Json
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
-using System.Windows.Forms;
-public sealed class OneDragonRdpControl : AxHost
-{
-    public OneDragonRdpControl() : base("8B918B82-7985-4C24-89DF-C33AD2BBFBCD") {}
-    public object Client { get { return GetOcx(); } }
-}
-'@
-$form = New-Object Windows.Forms.Form
-$form.Text = 'OneDragon-Helper - RDP (127.0.0.1)'
-$form.ClientSize = New-Object Drawing.Size(960, 540)
-$control = New-Object OneDragonRdpControl
-$control.Dock = [Windows.Forms.DockStyle]::Fill
-$form.Controls.Add($control)
-$form.Add_Shown({
-    try {
-        $rdp = $control.Client
-        $rdp.Server = '127.0.0.1'
-        $rdp.DesktopWidth = [int]$connection.width
-        $rdp.DesktopHeight = [int]$connection.height
-        $rdp.ColorDepth = 32
-        $settings = $rdp.AdvancedSettings9
-        $settings.EnableCredSspSupport = $true
-        $settings.AuthenticationLevel = [uint32]2
-        $settings.SmartSizing = $true
-        $settings.RedirectDrives = $false
-        $settings.RedirectPrinters = $false
-        $settings.RedirectClipboard = $false
-        $settings.RedirectSmartCards = $false
-        $credential = $connection.credential
-        if ($credential -and $credential.password) {
-            $name = $credential.user -split '\\', 2
-            if ($name.Length -eq 2) {
-                $rdp.Domain = $name[0]
-                $rdp.UserName = $name[1]
-            } else {
-                $rdp.UserName = $name[0]
-            }
-            $settings.ClearTextPassword = $credential.password
-            $script:connection.credential = $null
-        }
-        $rdp.Connect()
-    } catch {
-        [Console]::Error.WriteLine($_)
-        $form.Close()
-    }
-})
-try { [Windows.Forms.Application]::Run($form) }
-finally { $form.Dispose() }
+logger = logging.getLogger(__name__)
+
+_CREDENTIAL_TARGET = "OneDragon-Helper/RDP/127.0.0.1"
+
+# 本机回环连接：disableconnectionsharing 创建独立会话，避免重连当前控制台；
+# authentication level 0 跳过自签名证书的发布者警告。
+_RDP_PROFILE = """\
+full address:s:127.0.0.1
+username:s:{user}
+prompt for credentials:i:0
+authentication level:i:0
+enablecredsspsupport:i:1
+disableconnectionsharing:i:1
+screen mode id:i:1
+desktopwidth:i:{width}
+desktopheight:i:{height}
+session bpp:i:32
+smart sizing:i:1
+redirectclipboard:i:0
+redirectdrives:i:0
+redirectprinters:i:0
+redirectsmartcards:i:0
+audiomode:i:2
+password 51:b:{password}
 """
 
 
-_CREDENTIAL_TARGET = "OneDragon-Helper/RDP/127.0.0.1"
+def _protect_password(password):
+    import win32crypt
+
+    blob = win32crypt.CryptProtectData(
+        password.encode("utf-16-le"), None, None, None, None, 0
+    )
+    return blob.hex()
+
+
+def _write_rdp_profile(credential, resolution):
+    assert "user" in credential
+    assert "password" in credential
+    width, height = resolution
+    content = _RDP_PROFILE.format(
+        user=credential["user"],
+        width=width,
+        height=height,
+        password=_protect_password(credential["password"]),
+    )
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-16",
+        newline="\r\n",
+        prefix="odh-rdp-",
+        suffix=".rdp",
+        delete=False,
+    ) as handle:
+        handle.write(content)
+        name = handle.name
+    return name
 
 
 def local_credentials():
@@ -113,21 +113,17 @@ def confirm_credentials(connected):
 
 
 def open_local_client(credential, *, resolution):
-    powershell = (
-        PureWindowsPath(os.environ["SYSTEMROOT"])
-        / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    )
-    command = base64.b64encode(_HOST.encode("utf-16-le")).decode("ascii")
-    width, height = resolution
-    payload = json.dumps(
-        {"credential": credential, "width": width, "height": height}
-    ).encode("ascii")
-    process = subprocess.Popen(
-        [str(powershell), "-NoProfile", "-STA", "-EncodedCommand", command],
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        stdin=subprocess.PIPE,
-    )
-    assert process.stdin is not None
-    with process.stdin:
-        process.stdin.write(payload)
+    profile = _write_rdp_profile(credential, resolution)
+    mstsc = PureWindowsPath(os.environ["SYSTEMROOT"]) / "System32/mstsc.exe"
+    process = subprocess.Popen([str(mstsc), profile])
+    process.odh_rdp_file = profile
     return process
+
+
+def cleanup_local_client(process):
+    profile = getattr(process, "odh_rdp_file", None)
+    if isinstance(profile, str):
+        try:
+            os.unlink(profile)
+        except OSError:
+            logger.debug("无法删除临时 RDP 配置: %s", profile, exc_info=True)

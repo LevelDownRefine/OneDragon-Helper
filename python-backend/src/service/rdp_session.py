@@ -1,4 +1,4 @@
-"""Locate a Windows desktop session and reconnect through the native client."""
+"""Locate a Windows desktop session and create one through the native client."""
 
 import os
 import subprocess
@@ -63,7 +63,7 @@ def _active_sessions():
 
 
 def connect_session(timeout: float = 120, *, resolution=None) -> int:
-    """Reuse an active session or let mstsc use Windows-managed credentials."""
+    """Reuse an active session or create one with the native client."""
     if os.name != "nt":
         raise ValueError("RDP 运行仅支持 Windows")
     session_id = select_session(*_active_sessions())
@@ -74,6 +74,7 @@ def connect_session(timeout: float = 120, *, resolution=None) -> int:
 
         resolution = (RunOptions.rdp_width, RunOptions.rdp_height)
     from src.service.rdp_client import (
+        cleanup_local_client,
         confirm_credentials,
         local_credentials,
         open_local_client,
@@ -81,6 +82,7 @@ def connect_session(timeout: float = 120, *, resolution=None) -> int:
 
     credential, save = local_credentials()
     connected = False
+    process = None
     try:
         process = open_local_client(credential, resolution=resolution)
         del credential
@@ -91,11 +93,16 @@ def connect_session(timeout: float = 120, *, resolution=None) -> int:
                 connected = True
                 return session_id
             if process.poll() is not None:
-                raise ValueError("远程桌面窗口已关闭，未建立 RDP 会话")
+                raise ValueError("远程桌面窗口已关闭，未建立独立的 RDP 会话")
             time.sleep(0.5)
-        process.terminate()
-        raise TimeoutError("等待 RDP 登录超时")
+        raise TimeoutError(
+            "等待 RDP 登录超时；请确认本机远程桌面已启用（Windows 家庭版需 RDP Wrapper）"
+        )
     finally:
+        if process is not None:
+            if not connected and process.poll() is None:
+                process.terminate()
+            cleanup_local_client(process)
         if save:
             confirm_credentials(connected)
 
