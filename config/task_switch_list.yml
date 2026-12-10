@@ -103,12 +103,6 @@ ok-ef:
       values: [仅滑索, 网格导航]
     tasks:
     - 自动送货
-  - display_name: 影拓丰碑
-    config: data/apps/ok-ef/working/configs/DailyYingTuoTask.json
-    fields:
-    - {id: yingtuo_claim_reward, display_name: 领取影拓丰碑奖励, keys: [⭐领取影拓丰碑奖励], type: bool}
-    tasks:
-    - 影拓丰碑
   - display_name: 帝江号整理
     config: data/apps/ok-ef/working/configs/BoatOrganizeTask.json
     fields:
@@ -123,7 +117,7 @@ ok-ef:
     - list_key: 其他任务
       names: [收邮件, 清理基质, 环境监测, 转交运送委托, 地区建设, 造装备, 收信用, 买信用商店]
     - list_key: 战斗任务
-      names: [演算, 影拓丰碑]
+      names: [演算, 战争回响]
     - list_key: 奖励任务
       names: [活动奖励, 日常奖励]
     - list_key: 农牧任务
