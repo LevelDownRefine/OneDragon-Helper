@@ -228,6 +228,28 @@ class TestTaskOptions(unittest.TestCase):
                     expected,
                 )
 
+    def test_okap_seed_options_write_selected_fields(self):
+        config_dir = self.root / "data/apps/ok-ap/working/configs"
+        config_dir.mkdir(parents=True)
+        home = config_dir / "HomeDailyTask.json"
+        seeds = config_dir / "SeedShopTask.json"
+        home.write_text(
+            '{"自动买种子": false, "自动添加种子": false}', encoding="utf-8"
+        )
+        seeds.write_text('{"金麦种子": false, "云棉种子": true}', encoding="utf-8")
+        options = mod.task_options_of("ok-ap")
+        options.write_prepared(
+            options.prepare({"ap_buy_seeds": True, "seed_wheat": True})
+        )
+        self.assertEqual(
+            json.loads(home.read_text(encoding="utf-8")),
+            {"自动买种子": True, "自动添加种子": False},
+        )
+        self.assertEqual(
+            json.loads(seeds.read_text(encoding="utf-8")),
+            {"金麦种子": True, "云棉种子": True},
+        )
+
     def test_endfield_options_write_the_daily_task_files(self):
         config_dir = self.root / "data/apps/ok-ef/working/configs"
         config_dir.mkdir(parents=True)
@@ -273,7 +295,7 @@ class TestTaskOptions(unittest.TestCase):
         declarations = mod.load_declarations()
         self.assertEqual(
             set(declarations),
-            {"ok-ef", "ok-ww", "BetterGI", "OneDragon-Launcher", "ok-nte"},
+            {"ok-ap", "ok-ef", "ok-ww", "BetterGI", "OneDragon-Launcher", "ok-nte"},
         )
         self.assertEqual(
             [group["display_name"] for group in declarations["BetterGI"]],
