@@ -24,6 +24,30 @@
 #
 # config 为该脚本的原生配置文件（相对脚本安装目录）。
 ok-ap:
+  options:
+  - display_name: 家园每日
+    config: data/apps/ok-ap/working/configs/HomeDailyTask.json
+    fields:
+    - {id: ap_hatch, display_name: 自动孵蛋, keys: [自动孵蛋], type: bool}
+    - {id: ap_buy_seeds, display_name: 自动买种子, keys: [自动买种子], type: bool}
+    - {id: ap_add_seeds, display_name: 自动添加种子, keys: [自动添加种子], type: bool}
+    tasks: [家园每日]
+  - display_name: 购买种子
+    config: data/apps/ok-ap/working/configs/SeedShopTask.json
+    fields:
+    - {id: seed_wheat, display_name: 金麦种子, keys: [金麦种子], type: bool}
+    - {id: seed_potato, display_name: 新月薯种子, keys: [新月薯种子], type: bool}
+    - {id: seed_corn, display_name: 丰盈玉米种子, keys: [丰盈玉米种子], type: bool}
+    - {id: seed_carrot, display_name: 脆心红萝种子, keys: [脆心红萝种子], type: bool}
+    - {id: seed_tomato, display_name: 红茄种子, keys: [红茄种子], type: bool}
+    - {id: seed_cabbage, display_name: 糖心包菜种子, keys: [糖心包菜种子], type: bool}
+    - {id: seed_pepper, display_name: 狼椒种子, keys: [狼椒种子], type: bool}
+    - {id: seed_melon, display_name: 水灵瓜种子, keys: [水灵瓜种子], type: bool}
+    - {id: seed_pumpkin, display_name: 金沙南瓜种子, keys: [金沙南瓜种子], type: bool}
+    - {id: seed_pie, display_name: 派派种子, keys: [派派种子], type: bool}
+    - {id: seed_flax, display_name: 月麻种子, keys: [月麻种子], type: bool}
+    - {id: seed_cotton, display_name: 云棉种子, keys: [云棉种子], type: bool}
+    tasks: [家园每日]
   config: data/apps/ok-ap/working/configs/DailyTask.json
   task_pattern: "(.+)"
   names:
