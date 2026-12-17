@@ -49,13 +49,6 @@ def _parse_run_options(values: dict, *, require_shutdown_ui: bool = True):
     from src.service.schedule import RunOptions
     from src.utils.utils_shutdown import shutdown_ui_supported
 
-    if isinstance(values, dict):
-        values = {
-            "rdp_enabled": False,
-            "rdp_width": RunOptions.rdp_width,
-            "rdp_height": RunOptions.rdp_height,
-            **values,
-        }
     if not isinstance(values, dict) or set(values) != {
         field.name for field in fields(RunOptions)
     }:
@@ -72,8 +65,6 @@ def _parse_run_options(values: dict, *, require_shutdown_ui: bool = True):
     )
     if not 0 <= options.shutdown_delay <= 86400:
         raise InvalidParams("关机延迟须为 0～86400 秒")
-    if not (640 <= options.rdp_width <= 4096 and 480 <= options.rdp_height <= 4096):
-        raise InvalidParams("RDP 分辨率的宽须为 640～4096，高须为 480～4096")
     if require_shutdown_ui and options.shutdown_enabled and not shutdown_ui_supported():
         raise InvalidParams("关机确认入口不可用，请关闭自动关机或重新启动前端")
     if options.smtp_port and (
@@ -481,14 +472,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.setdefault(
             SHUTDOWN_UI_ENV, str(Path(sys.executable).parent / APP_EXE)
         )
-    if not arguments or arguments[0] not in {
-        "call",
-        "serve",
-        "run",
-        "daily",
-        "legacy",
-        "rdp-launch",
-    }:
+    if not arguments or arguments[0] not in {"call", "serve", "run", "daily", "legacy"}:
         arguments = ["legacy", "--", *arguments]
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if stream is not None:
@@ -501,21 +485,13 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("serve", help="逐行处理 JSON 请求，EOF 退出").add_argument(
         "--stdio", action="store_true", required=True
     )
-    run = commands.add_parser(
+    commands.add_parser(
         "run", help="从 stdin 读取一次运行配置，在独立进程中执行批量任务"
     )
     daily = commands.add_parser("daily", help="系统每日计划入口，读取独立计划配置")
     daily.add_argument("--plan-id", default="default")
     daily.add_argument("--shutdown-ui", required=True)
     daily.add_argument("--shutdown-ui-args", default="[]")
-    run.add_argument("--rdp-input", type=Path, help=argparse.SUPPRESS)
-    run.add_argument("--shutdown-ui", help=argparse.SUPPRESS)
-    run.add_argument("--shutdown-ui-args", help=argparse.SUPPRESS)
-    launch = commands.add_parser("rdp-launch", help="在 RDP 会话启动单个脚本或游戏")
-    launch.add_argument("--script", required=True)
-    launch.add_argument("--target", choices=("script", "game"), required=True)
-    for command in (run, daily, launch):
-        command.add_argument("--rdp-session", type=int, help=argparse.SUPPRESS)
     commands.add_parser("legacy", help="原助手 CLI 参数透传").add_argument(
         "arguments", nargs=argparse.REMAINDER
     )
@@ -547,54 +523,13 @@ def _console_output():
         yield
 
 
-def _dispatch_rdp(args, payload=None, *, options=None):
-    from tempfile import TemporaryDirectory
-
-    from src.service.rdp_session import connect_session, run_in_session
-    from src.utils import get_root_dir
-    from src.utils.utils_shutdown import SHUTDOWN_UI_ARGS_ENV, SHUTDOWN_UI_ENV
-
-    if options is None:
-        from src.service.schedule import load_run_options
-
-        options = load_run_options()
-    session_id = connect_session(resolution=(options.rdp_width, options.rdp_height))
-    root = Path(get_root_dir())
-    command = [sys.executable]
-    frozen = getattr(sys, "frozen", False)
-    if not frozen:
-        command.extend(("-m", "src.headless"))
-    command.extend((args.command, "--rdp-session", str(session_id)))
-    cwd = root if frozen else root / "python-backend"
-    if args.command == "rdp-launch":
-        command.extend((f"--script={args.script}", f"--target={args.target}"))
-        return run_in_session(session_id, command, cwd)
-    if payload is None:
-        command.extend(("--plan-id", args.plan_id))
-        command.extend(("--shutdown-ui", args.shutdown_ui))
-        command.extend(("--shutdown-ui-args", args.shutdown_ui_args))
-        return run_in_session(session_id, command, cwd)
-    for flag, key in (
-        ("--shutdown-ui", SHUTDOWN_UI_ENV),
-        ("--shutdown-ui-args", SHUTDOWN_UI_ARGS_ENV),
-    ):
-        if key in os.environ:
-            command.extend((flag, os.environ[key]))
-    assert "options" in payload
-    payload["options"] = {**payload["options"], "auth_code": ""}
-    with TemporaryDirectory(prefix="odh-rdp-") as directory:
-        path = Path(directory) / "run.json"
-        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        return run_in_session(session_id, [*command, "--rdp-input", str(path)], cwd)
-
-
 def _run_command(args: argparse.Namespace) -> int:
     """在同一租约边界内初始化并执行一次入口。"""
     from src.update import application_lease
     from src.utils import get_root_dir
 
     try:
-        with application_lease(Path(get_root_dir())), ExitStack() as session_scope:
+        with application_lease(Path(get_root_dir())):
             with redirect_stdout(sys.stderr):
                 from src.config.generate_config import config_workflow
                 from src.service.app_service import AppService
@@ -607,14 +542,6 @@ def _run_command(args: argparse.Namespace) -> int:
                 install_crash_hooks()
                 config_workflow()
                 service = AppService(frontend=_installed_frontend())
-            if getattr(args, "rdp_session", None) is not None:
-                from src.service.rdp_session import scope_session
-
-                session_scope.enter_context(scope_session(args.rdp_session))
-            if args.command == "rdp-launch":
-                if args.rdp_session is None:
-                    return _dispatch_rdp(args)
-                return _launch_in_rdp(args.script, args.target)
             if args.command == "legacy":
                 from src.cli import build_parser, run_cli
 
@@ -633,46 +560,22 @@ def _run_command(args: argparse.Namespace) -> int:
 
                 os.environ[SHUTDOWN_UI_ENV] = args.shutdown_ui
                 os.environ[SHUTDOWN_UI_ARGS_ENV] = args.shutdown_ui_args
-                if os.name == "nt" and getattr(args, "rdp_session", None) is None:
-                    from src.service.daily_plan import load_daily_plan_by_id
-
-                    plan = load_daily_plan_by_id(getattr(args, "plan_id", "default"))
-                    if plan and plan.enabled and plan.run_options.rdp_enabled:
-                        return _dispatch_rdp(args, options=plan.run_options)
                 if getattr(args, "plan_id", "default") == "default":
                     service.run_daily_plan()
                 else:
                     service.run_daily_plan(args.plan_id)
                 return 0
             if args.command == "run":
-                from src.utils.utils_shutdown import (
-                    SHUTDOWN_UI_ARGS_ENV,
-                    SHUTDOWN_UI_ENV,
-                )
-
-                rdp_input = getattr(args, "rdp_input", None)
-                if rdp_input is not None:
-                    if args.rdp_session is None:
-                        raise ValueError("缺少 RDP 会话编号")
-                    if args.shutdown_ui is not None:
-                        os.environ[SHUTDOWN_UI_ENV] = args.shutdown_ui
-                    if args.shutdown_ui_args is not None:
-                        os.environ[SHUTDOWN_UI_ARGS_ENV] = args.shutdown_ui_args
-                payload = _parse_json(
-                    rdp_input.read_text(encoding="utf-8")
-                    if rdp_input
-                    else sys.stdin.read()
-                )
+                payload = _parse_json(sys.stdin.read())
                 if not isinstance(payload, dict) or set(payload) != {
                     "script_names",
                     "options",
                 }:
                     raise ValueError("运行载荷字段无效")
                 assert "script_names" in payload and "options" in payload
-                options = _parse_run_options(payload["options"])
-                if options.rdp_enabled and getattr(args, "rdp_session", None) is None:
-                    return _dispatch_rdp(args, payload, options=options)
-                service.run_batch(payload["script_names"], options)
+                service.run_batch(
+                    payload["script_names"], _parse_run_options(payload["options"])
+                )
                 return 0
             return (
                 _serve(service)
@@ -684,7 +587,7 @@ def _run_command(args: argparse.Namespace) -> int:
         os._exit(0)
     except Exception:  # noqa: BLE001 -- 入口失败须输出启动错误并释放租约。
         logger.exception("无 GUI CLI 启动或传输失败")
-        if args.command in ("run", "daily", "legacy", "rdp-launch"):
+        if args.command in ("run", "daily", "legacy"):
             return 2
         _emit(
             {
@@ -698,28 +601,6 @@ def _run_command(args: argparse.Namespace) -> int:
             }
         )
         return 2
-
-
-def _launch_in_rdp(script_name: str, target: str) -> int:
-    import subprocess
-
-    from src.link import resolve_launch_target
-    from src.utils import open_in_explorer
-
-    launch = resolve_launch_target(script_name, target, in_rdp=True)
-    if launch["kind"] == "unavailable":
-        raise ValueError(launch["reason"])
-    if launch["kind"] == "association":
-        open_in_explorer(launch["path"])
-        return 0
-    assert launch["kind"] == "command"
-    completed = subprocess.run(
-        [launch["program"], *launch["args"]],
-        cwd=launch["cwd"],
-        env={**os.environ, **launch["env"]},
-        check=False,
-    )
-    return completed.returncode
 
 
 if __name__ == "__main__":
