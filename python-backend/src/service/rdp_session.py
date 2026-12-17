@@ -4,6 +4,7 @@ import os
 import subprocess
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 SESSION_SCOPE = "ODH_RDP_SESSION_ID"
@@ -62,17 +63,13 @@ def _active_sessions():
     return sessions, win32ts.ProcessIdToSessionId(os.getpid())
 
 
-def connect_session(timeout: float = 120, *, resolution=None) -> int:
+def connect_session(timeout: float = 120) -> int:
     """Reuse an active session or let mstsc use Windows-managed credentials."""
     if os.name != "nt":
         raise ValueError("RDP 运行仅支持 Windows")
     session_id = select_session(*_active_sessions())
     if session_id is not None:
         return session_id
-    if resolution is None:
-        from src.service.schedule import RunOptions
-
-        resolution = (RunOptions.rdp_width, RunOptions.rdp_height)
     from src.service.rdp_client import (
         confirm_credentials,
         local_credentials,
@@ -82,7 +79,7 @@ def connect_session(timeout: float = 120, *, resolution=None) -> int:
     credential, save = local_credentials()
     connected = False
     try:
-        process = open_local_client(credential, resolution=resolution)
+        process = open_local_client(credential)
         del credential
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -120,7 +117,6 @@ def scope_session(session_id):
 def run_in_session(session_id, command, cwd):
     """Wait for a one-off interactive task and clean up its registration."""
     import win32api
-    from pywintypes import com_error
     from win32com.client.dynamic import Dispatch
 
     scheduler = Dispatch("Schedule.Service")
@@ -141,11 +137,26 @@ def run_in_session(session_id, command, cwd):
     action.WorkingDirectory = str(cwd)
     task = folder.RegisterTaskDefinition(name, definition, 2, None, None, 3, None)
     try:
-        try:
-            # The final BSTR must be empty rather than a null VARIANT.
-            task.RunEx(None, 4, int(session_id), "")  # TASK_RUN_USE_SESSION_ID
-        except com_error as exc:
-            raise RuntimeError("Windows 无法在指定 RDP 会话中启动任务") from exc
+        # Windows PowerShell marshals the optional RunEx values as the scheduler expects.
+        powershell = (
+            Path(os.environ["SYSTEMROOT"])
+            / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        )
+        script = (
+            "$ErrorActionPreference='Stop';"
+            "$s=New-Object -ComObject Schedule.Service;"
+            "$s.Connect();"
+            f"$t=$s.GetFolder('\\').GetTask('{name}');"
+            f"$null=$t.RunEx($null,4,{int(session_id)},$null)"
+        )
+        result = subprocess.run(
+            [str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            timeout=20,
+        )
+        if result.returncode:
+            raise RuntimeError("Windows 无法在指定 RDP 会话中启动任务")
         while task.State in (2, 4):  # queued or running
             if session_id not in _active_sessions()[0]:
                 raise ValueError("RDP 会话已断开，本次运行已停止")

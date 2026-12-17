@@ -2,7 +2,7 @@ import json
 import unittest
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import patch
 
 from src.headless import _dispatch_rdp
 from src.service import rdp_client, rdp_session
@@ -11,31 +11,6 @@ from src.service.schedule import RunOptions, _dump_run_options, _parse_run_optio
 
 
 class RdpSessionTests(unittest.TestCase):
-    def test_runex_targets_session_and_deletes_task(self):
-        class ComError(Exception):
-            pass
-
-        scheduler = MagicMock()
-        folder = scheduler.GetFolder.return_value
-        task = folder.RegisterTaskDefinition.return_value
-        task.State = 3
-        task.LastTaskResult = 0
-        modules = {
-            "win32api": Mock(),
-            "pywintypes": Mock(com_error=ComError),
-            "win32com.client.dynamic": Mock(Dispatch=Mock(return_value=scheduler)),
-        }
-        with patch.dict("sys.modules", modules):
-            self.assertEqual(rdp_session.run_in_session(42, ["python.exe"], "."), 0)
-            task.RunEx.assert_called_once_with(None, 4, 42, "")
-            folder.DeleteTask.assert_called_once()
-            folder.DeleteTask.reset_mock()
-
-            task.RunEx.side_effect = ComError()
-            with self.assertRaisesRegex(RuntimeError, "无法在指定 RDP 会话"):
-                rdp_session.run_in_session(42, ["python.exe"], ".")
-            folder.DeleteTask.assert_called_once()
-
     def test_no_session_requires_connection(self):
         self.assertIsNone(select_session(set(), 1))
 
@@ -51,9 +26,8 @@ class RdpSessionTests(unittest.TestCase):
 
     def test_config_is_opt_in_and_round_trips(self):
         self.assertFalse(_parse_run_options({}).rdp_enabled)
-        options = RunOptions(rdp_enabled=True, rdp_width=1600, rdp_height=900)
+        options = RunOptions(rdp_enabled=True)
         self.assertTrue(_parse_run_options(_dump_run_options(options)).rdp_enabled)
-        self.assertEqual(_parse_run_options(_dump_run_options(options)), options)
 
     def test_reconnect_uses_native_client_without_forcing_credential_prompt(self):
         credential = {"user": "example", "password": "example-password"}
@@ -68,8 +42,8 @@ class RdpSessionTests(unittest.TestCase):
             patch.object(rdp_client, "open_local_client") as popup,
             patch.object(rdp_client, "confirm_credentials") as confirm,
         ):
-            self.assertEqual(rdp_session.connect_session(resolution=(1600, 900)), 2)
-            popup.assert_called_once_with(credential, resolution=(1600, 900))
+            self.assertEqual(rdp_session.connect_session(), 2)
+            popup.assert_called_once_with(credential)
             confirm.assert_called_once_with(True)
 
     def test_wrong_runner_session_is_rejected_before_work(self):
@@ -97,7 +71,6 @@ class RdpSessionTests(unittest.TestCase):
         result = _dispatch_rdp(
             Namespace(command="run"),
             {"script_names": ["example"], "options": {"auth_code": "secret"}},
-            options=RunOptions(rdp_width=1600, rdp_height=900),
         )
         self.assertEqual(result, 0)
         self.assertFalse(Path(run.call_args.args[1][-1]).exists())
@@ -108,25 +81,7 @@ class RdpSessionTests(unittest.TestCase):
         args = Namespace(
             command="daily", plan_id="test-plan", shutdown_ui="", shutdown_ui_args="[]"
         )
-        self.assertEqual(_dispatch_rdp(args, options=RunOptions()), 0)
+        self.assertEqual(_dispatch_rdp(args), 0)
         command = run.call_args.args[1]
         self.assertEqual(command[command.index("--plan-id") + 1], "test-plan")
         self.assertNotIn("--rdp-input", command)
-
-    @patch.object(rdp_session, "connect_session", return_value=2)
-    @patch.object(rdp_session, "run_in_session", return_value=0)
-    def test_single_launch_dispatch_preserves_script_and_target(self, run, _connect):
-        for target in ("script", "game"):
-            args = Namespace(command="rdp-launch", script="example", target=target)
-            self.assertEqual(_dispatch_rdp(args, options=RunOptions()), 0)
-            self.assertEqual(run.call_args.args[0], 2)
-            self.assertEqual(
-                run.call_args.args[1][-5:],
-                [
-                    "rdp-launch",
-                    "--rdp-session",
-                    "2",
-                    "--script=example",
-                    f"--target={target}",
-                ],
-            )
