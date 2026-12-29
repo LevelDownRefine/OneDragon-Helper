@@ -228,26 +228,35 @@ class TestTaskOptions(unittest.TestCase):
                     expected,
                 )
 
-    def test_okap_seed_options_write_selected_fields(self):
+    def test_okap_home_options_preserve_seed_quantities(self):
         config_dir = self.root / "data/apps/ok-ap/working/configs"
         config_dir.mkdir(parents=True)
         home = config_dir / "HomeDailyTask.json"
-        seeds = config_dir / "SeedShopTask.json"
         home.write_text(
-            '{"自动买种子": false, "自动添加种子": false}', encoding="utf-8"
+            json.dumps({"自动买种子": False, "调整耕作小屋": False, "金麦种子": 45}),
+            encoding="utf-8",
         )
-        seeds.write_text('{"金麦种子": false, "云棉种子": true}', encoding="utf-8")
         options = mod.task_options_of("ok-ap")
         options.write_prepared(
-            options.prepare({"ap_buy_seeds": True, "seed_wheat": True})
+            options.prepare({"ap_buy_seeds": True, "ap_adjust_farm": True})
         )
         self.assertEqual(
             json.loads(home.read_text(encoding="utf-8")),
-            {"自动买种子": True, "自动添加种子": False},
+            {"自动买种子": True, "调整耕作小屋": True, "金麦种子": 45},
         )
+
+    def test_endfield_double_claim_writes_daily_battle(self):
+        config_dir = self.root / "data/apps/ok-ef/working/configs"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "DailyBattleTask.json"
+        config.write_text(
+            json.dumps({"优先双倍领取": False, "体力本": "枢纽区"}), encoding="utf-8"
+        )
+        options = mod.task_options_of("ok-ef")
+        options.write_prepared(options.prepare({"ef_double_claim": True}))
         self.assertEqual(
-            json.loads(seeds.read_text(encoding="utf-8")),
-            {"金麦种子": True, "云棉种子": True},
+            json.loads(config.read_text(encoding="utf-8")),
+            {"优先双倍领取": True, "体力本": "枢纽区"},
         )
 
     def test_endfield_options_write_the_daily_task_files(self):
@@ -321,7 +330,7 @@ class TestTaskOptions(unittest.TestCase):
             for group in groups
             if not group["tasks"]
         ]
-        self.assertEqual(standalone, [("BetterGI", "完成后操作")])
+        self.assertEqual(standalone, [("BetterGI", "完成后操作"), ("ok-ef", "刷体力")])
         self.assertEqual(options["ok-nte"][0]["tasks"], ["日常领取"])
         self.assertNotIn("options", switches["ok-nte"][0])
 
