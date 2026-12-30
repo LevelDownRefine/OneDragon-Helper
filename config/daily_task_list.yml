@@ -106,48 +106,50 @@ ok-ww:
       options:
         key: Which Tacet Suppression to Farm
         values:
-        - display_name: 沉心域
+        - display_name: 无法地带
           physical_name: 1
-        - display_name: 烬心域
+        - display_name: 沉心域
           physical_name: 2
-        - display_name: 方擎西峰
+        - display_name: 烬心域
           physical_name: 3
-        - display_name: 玄幽东岳
+        - display_name: 方擎西峰
           physical_name: 4
-        - display_name: 落日堤屿
+        - display_name: 玄幽东岳
           physical_name: 5
-        - display_name: 冰原运输港
+        - display_name: 落日堤屿
           physical_name: 6
-        - display_name: 加拉尔冠阶
+        - display_name: 冰原运输港
           physical_name: 7
-        - display_name: 隐喙深腹
+        - display_name: 加拉尔冠阶
           physical_name: 8
-        - display_name: 陷足流川
+        - display_name: 隐喙深腹
           physical_name: 9
-        - display_name: 哀恸谷
+        - display_name: 陷足流川
           physical_name: 10
-        - display_name: 贝奥海域
+        - display_name: 哀恸谷
           physical_name: 11
-        - display_name: 黎乔利群岛
+        - display_name: 贝奥海域
           physical_name: 12
-        - display_name: 槲生半岛
+        - display_name: 黎乔利群岛
           physical_name: 13
-        - display_name: 悲叹墓岛
+        - display_name: 槲生半岛
           physical_name: 14
-        - display_name: 中曲台地
+        - display_name: 悲叹墓岛
           physical_name: 15
-        - display_name: 荒石高地Ⅰ
+        - display_name: 中曲台地
           physical_name: 16
-        - display_name: 虎口山脉
+        - display_name: 荒石高地Ⅰ
           physical_name: 17
-        - display_name: 怨鸟泽
+        - display_name: 虎口山脉
           physical_name: 18
-        - display_name: 归墟港市
+        - display_name: 怨鸟泽
           physical_name: 19
-        - display_name: 荒石高地Ⅱ
+        - display_name: 归墟港市
           physical_name: 20
-        - display_name: 无光之森
+        - display_name: 荒石高地Ⅱ
           physical_name: 21
+        - display_name: 无光之森
+          physical_name: 22
 BetterGI:
 - display_name: 每日任务
   class: BgiDaily
